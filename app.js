@@ -5,11 +5,14 @@
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
 import {COLOR_RESERVA, COLORS_PARTS, colorDe, colorVariacio, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
 import {ICONES} from './icones.js';
+import {PORTADES} from './portades.js';
 
 const TEMES = {
-	ciencia: {nom: 'Ciència i espai', icona: 'telescopi'},
+	espai: {nom: 'Espai', icona: 'coet'},
+	medicina: {nom: 'Medicina i salut', icona: 'cor'},
+	ciencia: {nom: 'Ciència', icona: 'atom'},
 	crear: {nom: 'Per crear', icona: 'vareta'},
-	reus: {nom: 'Reus i el Camp', icona: 'ciutat'},
+	reus: {nom: 'Reus i Catalunya', icona: 'ciutat'},
 	politica: {nom: 'Política', icona: 'politica'},
 	mercat: {nom: 'Mercat', icona: 'mercat'},
 	cripto: {nom: 'Cripto', icona: 'cripto'},
@@ -21,16 +24,20 @@ const TEMES = {
 	ofertes: {nom: 'Ofertes', icona: 'ofertes'},
 	eina: {nom: 'Eina de la setmana', icona: 'eina'},
 };
+// les seccions (30/11/2026): les mateixes que a l'ordinador (interficie/src/Seccions.tsx), amb el seu color i dibuix
 const FILTRES = [
-	{id: 'totes', nom: 'Totes', temes: null},
-	{id: 'ia', nom: 'IA', temes: ['ia']},
-	{id: 'ciencia', nom: 'Ciència i espai', temes: ['ciencia']},
-	{id: 'crear', nom: 'Per crear', temes: ['crear', 'eina']},
-	{id: 'reus', nom: 'Reus', temes: ['reus']},
-	{id: 'tecnologia', nom: 'Tecnologia', temes: ['tecnologia', 'gadgets']},
-	{id: 'politica', nom: 'Política', temes: ['politica']},
-	{id: 'mon', nom: 'Món', temes: ['conflictes']},
-	{id: 'jocs', nom: 'Jocs', temes: ['jocs', 'ofertes']},
+	{id: 'totes', nom: 'Totes', temes: null, icona: 'noticies', color: '#d6b36a'},
+	{id: 'ia', nom: 'IA', temes: ['ia'], icona: 'espurna', color: '#b9a3ff'},
+	{id: 'espai', nom: 'Espai', temes: ['espai'], icona: 'coet', color: '#8ab4ff'},
+	{id: 'medicina', nom: 'Medicina', temes: ['medicina'], icona: 'cor', color: '#fb7185'},
+	{id: 'ciencia', nom: 'Ciència', temes: ['ciencia'], icona: 'atom', color: '#67e8f9'},
+	{id: 'reus', nom: 'Reus i Catalunya', temes: ['reus'], icona: 'ciutat', color: '#f472b6'},
+	{id: 'economia', nom: 'Economia', temes: ['mercat', 'cripto'], icona: 'mercat', color: '#4ade80'},
+	{id: 'crear', nom: 'Per crear', temes: ['crear', 'eina'], icona: 'vareta', color: '#f0a35e'},
+	{id: 'tecnologia', nom: 'Tecnologia', temes: ['tecnologia', 'gadgets'], icona: 'tecnologia', color: '#d6b36a'},
+	{id: 'politica', nom: 'Política', temes: ['politica'], icona: 'politica', color: '#7aa2f7'},
+	{id: 'mon', nom: 'Món', temes: ['conflictes'], icona: 'conflictes', color: '#f0716a'},
+	{id: 'jocs', nom: 'Jocs', temes: ['jocs', 'ofertes'], icona: 'jocs', color: '#c792ea'},
 ];
 const PLACA = {fet: 'Acabat', 'en curs': 'En marxa', aturat: 'Per acabar', idea: 'Idea'};
 const DIES = ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'];
@@ -161,11 +168,39 @@ async function obrir(codi) {
 // les de mercat i cripto viuen al Mercat, al costat dels preus; a Notícies, la resta
 const TEMES_MERCAT = ['mercat', 'cripto'];
 const meves = () => estat.dades.edicio.targetes.filter((t) => !TEMES_MERCAT.includes(t.tema));
-const targetesVisibles = () => {
-	const temes = FILTRES.find((f) => f.id === estat.filtre)?.temes;
-	return meves()
-		.sort(ordre)
-		.filter((t) => !temes || temes.includes(t.tema));
+// a Economia sí que hi surten les de mercat i cripto
+const deFiltre = (f) => (f.id === 'economia' ? estat.dades.edicio.targetes : meves()).filter((t) => !f.temes || f.temes.includes(t.tema));
+const targetesVisibles = () => deFiltre(FILTRES.find((f) => f.id === estat.filtre) ?? FILTRES[0]).sort(ordre);
+
+// la portada de la secció: el dibuix, el nom, quantes, la xifra de la principal i el proper esdeveniment de l'agenda
+const graficPortada = (serie) => {
+	if (!serie || serie.length < 2) return '';
+	const W = 820, H = 190;
+	const min = Math.min(...serie), max = Math.max(...serie);
+	const pts = serie.map((v, i) => [W * 0.3 + (i / (serie.length - 1)) * W * 0.7, H - 26 - ((v - min) / (max - min || 1)) * (H - 70)]);
+	const d = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+	const [ux, uy] = pts[pts.length - 1];
+	return `<svg class="pt-art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><polygon points="${W * 0.3},${H} ${d} ${W},${H}" fill="var(--pt-c)" opacity="0.1"/><polyline class="pt-traça" points="${d}" fill="none" stroke="var(--pt-c)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${ux}" cy="${uy}" r="4" fill="var(--pt-c)"/></svg>`;
+};
+const portadaSeccio = (f, llista, agenda) => {
+	const noves = llista.filter((t) => !estat.vistes.has(clau(t))).length;
+	const principal = [...llista].sort((a, b) => b.punts - a.punts)[0];
+	const avui = new Date().toISOString().slice(0, 10);
+	const proper = (agenda ?? []).filter((x) => x.data >= avui && f.temes.includes(x.tema)).sort((a, b) => a.data.localeCompare(b.data))[0];
+	const dies = proper ? Math.round((new Date(`${proper.data}T12:00:00`) - new Date().setHours(12, 0, 0, 0)) / 86400000) : 0;
+	const msci = f.id === 'economia' ? estat.dades.mercat?.actius?.find((x) => x.id === 'msci') : null;
+	const canvi = msci?.canvis?.setmana;
+	const dreta =
+		canvi != null
+			? `<div class="pt-xifra"><b class="${canvi >= 0 ? 'puja' : 'baixa'}">${canvi >= 0 ? '+' : '−'}${Math.abs(Math.round(canvi * 10) / 10).toLocaleString('ca-ES')} %</b><span>el MSCI World aquesta setmana</span></div>`
+			: principal?.xifra
+				? `<div class="pt-xifra"><b>${esc(principal.xifra.valor)}</b><span>${esc(principal.xifra.que)}</span></div>`
+				: '';
+	return `<section class="pt pt-${f.id}" style="--pt-c:${f.color}" aria-label="${esc(f.nom)}">
+		${f.id === 'economia' ? graficPortada(msci?.serie?.slice(-40)) : (PORTADES[f.id] ?? '')}
+		<div class="pt-text"><h2>${esc(f.nom)}</h2><p>${llista.length === 1 ? '1 notícia' : `${llista.length} notícies`}${noves ? ` · ${noves === 1 ? '1 nova' : `${noves} noves`}` : ''}</p></div>
+		${dreta || proper ? `<div class="pt-dreta">${dreta}${proper ? `<div class="pt-proper"><span>${dies <= 0 ? 'avui' : dies === 1 ? 'demà' : `d’aquí a ${dies} dies`}</span> ${esc(proper.text)}</div>` : ''}</div>` : ''}
+	</section>`;
 };
 // el que passa el lector: les de Notícies o, si s'ha obert des del Mercat, les de mercat
 const llistaLector = () => (estat.lectorIds ? estat.lectorIds.map((id) => estat.dades.edicio.targetes.find((t) => t.id === id)).filter(Boolean) : targetesVisibles());
@@ -249,10 +284,12 @@ function vistaNoticies() {
 		}
 	</div>
 	${estat.personal ? '' : formCodi('La part que va per tu', 'Posa el codi i cada notícia et dirà per què t’importa. El mòbil el recordarà.')}
-	<nav class="filtres" aria-label="Temes">${FILTRES.map((f) => {
-		const n = e.targetes.filter((t) => !f.temes || f.temes.includes(t.tema)).length;
-		return `<button type="button" data-filtre="${f.id}" aria-pressed="${estat.filtre === f.id}">${f.nom} <small>${n}</small></button>`;
+	<nav class="pt-fitxes" aria-label="Seccions">${FILTRES.map((f) => {
+		const n = deFiltre(f).length;
+		if (!n && f.id !== 'totes' && estat.filtre !== f.id) return '';
+		return `<button type="button" class="pt-fitxa" data-filtre="${f.id}" aria-pressed="${estat.filtre === f.id}" style="--pt-c:${f.color}">${icona(f.icona, 20)}<span>${esc(f.nom)}</span><small>${n}</small></button>`;
 	}).join('')}</nav>
+	${estat.filtre !== 'totes' ? portadaSeccio(FILTRES.find((f) => f.id === estat.filtre) ?? FILTRES[0], targetesVisibles(), e.agenda) : ''}
 	${
 		primera
 			? `<button type="button" class="portada" data-obrir="0">
