@@ -1143,6 +1143,23 @@ function posicioMeva(id) {
 	return null;
 }
 
+// una moneda (el Bitcoin): totes les compres juntes, el preu de mitjana, a quin preu no perdria res i cada compra amb on és
+const preuEurM = (n) => `${Math.round(n).toLocaleString('ca-ES')} €`;
+const pctFiM = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('ca-ES', {maximumFractionDigits: 1})} %`;
+function monedaMeva(m, compres) {
+	const unitat = esc(m.simbol.split('-')[0]);
+	const falta = m.preu_zero && m.preu_ara ? (m.preu_zero / m.preu_ara - 1) * 100 : null;
+	const llocs = m.llocs.length > 1 ? ` (${m.llocs.map(esc).join(' i ')})` : m.llocs.length ? ` a ${esc(m.llocs[0])}` : '';
+	return `<li class="m-moneda"><header><b>${esc(m.nom)}</b><span>${xifraFina(m.posat)} → <strong>${xifraFina(m.valor)}</strong></span><em class="${m.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(m.guany)} (${pctFiM(m.guany_pct)})</em></header>
+		<p>Tens <b>${m.quantitat.toLocaleString('ca-ES', {maximumFractionDigits: 4})} ${unitat}</b>${m.compres > 1 ? ` de ${m.compres} compres` : ''}${llocs}.${m.preu_mitja && m.preu_ara ? ` De mitjana l’has pagat a <b>${preuEurM(m.preu_mitja)}</b> i ara en val <b>${preuEurM(m.preu_ara)}</b>.` : ''}</p>
+		${falta === null ? '' : falta <= 0 ? `<p class="m-zero puja">Ja estàs per sobre: si ho venguessis tot avui, guanyaries diners.</p>` : `<p class="m-zero">Per no perdre res si ho venguessis tot, el ${esc(m.nom)} hauria de tornar a <b>${preuEurM(m.preu_zero)}</b> (${pctFiM(falta)} des d’ara).</p>`}
+		<div class="m-taula"><table class="m-compres"><thead><tr><th>On</th><th>Posat</th><th>Comprat a</th><th>Guany</th></tr></thead><tbody>${[...compres]
+			.reverse()
+			.map((c) => `<tr><td><em class="m-etiq">${esc(c.on ?? 'Trade Republic')}</em><small class="m-dia">${new Date(c.data + 'T12:00').toLocaleDateString('ca-ES', {day: 'numeric', month: 'short'})}</small></td><td>${eur(c.import)}</td><td>${preuEurM(c.preu)}</td><td class="${c.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(c.guany)}</td></tr>`)
+			.join('')}</tbody></table></div>
+		<p class="m-peu">Vendre-ho no costa el mateix a tot arreu: ${compres.map((c) => `a ${esc(c.on ?? 'Trade Republic')}, uns ${eur(c.cost_venda ?? 0)}`).join('; ')}. Si ho venguessis tot avui, te’n quedarien ${xifraFina(m.net)}.</p></li>`;
+}
+
 // els seus diners de debò: el compte, el pla (compres estimades fins que n'hi ha la real) i les cripto
 function dinersMeus() {
 	const d = estat.diners;
@@ -1164,8 +1181,8 @@ function dinersMeus() {
 					<div><span>Al compte</span><b>${amagat ? '•••• €' : xifraFina(d.compte.saldo_ara)}</b><small>al ${d.compte.interes.toLocaleString('ca-ES')} %${amagat ? '' : `: uns ${eur(d.compte.interessos_any)} l’any nets`}</small></div>
 					<div><span>Invertit</span><b>${amagat ? '•••• €' : xifraFina(invertit)}</b><small class="${amagat || !aportat ? '' : guany >= 0 ? 'puja' : 'baixa'}">${amagat ? 'xifres amagades' : aportat ? `${signeFi(guany)} sobre el que hi has posat` : 'encara no ha començat'}</small></div>
 				</div>
-				${!amagat && invertit > 0 ? repartiment([...inversionsActives.map((i, k) => ({nom: i.nom, valor: i.valor, color: COLORS_PARTS[k % COLORS_PARTS.length]})), ...criptos.filter((c) => c.valor > 0).map((c, k) => ({nom: c.nom, valor: c.valor, color: COLORS_PARTS[(inversionsActives.length + k) % COLORS_PARTS.length]})), {nom: 'Al compte', valor: d.compte.saldo_ara, color: COLOR_RESERVA}]) : ''}
-				<p class="m-costos">El saldo és el del ${dataBarra(d.compte.data)}, menys el que en treuen el pla i el Bitcoin, i més els interessos (ja sense el 19 % d’Hisenda). La nòmina que hi entra no la sé: dis-m’ho i el poso al dia.</p>
+				${!amagat && invertit > 0 ? repartiment([...inversionsActives.map((i, k) => ({nom: i.nom, valor: i.valor, color: COLORS_PARTS[k % COLORS_PARTS.length]})), ...(d.monedes ?? criptos).filter((c) => c.valor > 0).map((c, k) => ({nom: c.nom, valor: c.valor, color: COLORS_PARTS[(inversionsActives.length + k) % COLORS_PARTS.length]})), {nom: 'Al compte', valor: d.compte.saldo_ara, color: COLOR_RESERVA}]) : ''}
+				<p class="m-costos">El saldo és el del ${dataBarra(d.compte.data)}, menys el que en treuen el pla i el Bitcoin comprat allà, i més els interessos (ja sense el 19 % d’Hisenda). La nòmina que hi entra no la sé: dis-m’ho i el poso al dia.</p>
 			</div>
 			${
 				amagat
@@ -1186,14 +1203,7 @@ function dinersMeus() {
 						: `<p>El pla comença el <b>${dataBarra(i.inici)}</b>: ${eur(i.import)} cada mes, sense comissió. ISIN ${esc(i.isin)}. També hi va a parar l’1 % del Saveback de la targeta.</p>`
 				}</li>`;
 							})
-							.join('')}${criptos
-							.map(
-								(c) => `<li><header><b>${esc(c.nom)}</b><span>${xifraFina(c.import)} → <strong>${xifraFina(c.valor)}</strong></span><em class="${c.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(c.guany)}</em></header>
-				<p>Hi has posat <b>${xifraFina(c.import)}</b> el ${dataBarra(c.data)} · ${c.quantitat.toLocaleString('ca-ES', {minimumFractionDigits: 6, maximumFractionDigits: 6})} ${esc(c.simbol.split('-')[0])}${
-									c.preu_ara != null ? ` · ara valen <b>${xifraFina(c.valor)}</b>; si els vengués avui, en quedarien ${xifraFina(c.net)}` : ''
-								}.</p></li>`,
-							)
-							.join('')}</ul>`
+							.join('')}${(d.monedes ?? []).map((m) => monedaMeva(m, criptos.filter((c) => c.simbol === m.simbol))).join('')}</ul>`
 			}
 		</div>
 	</section>`;
@@ -1207,10 +1217,12 @@ function actiusSimulables(d) {
 	for (const c of d.cripto ?? []) {
 		if (!c.preu_ara || c.quantitat <= 0) continue;
 		const prev = perSimbol.get(c.simbol);
+		const tram = {unitats: c.quantitat, part: c.venda_part ?? d.costos?.spread_cripto ?? 0.0166, fix: c.venda_fix ?? d.costos?.ordre ?? 1, on: c.on ?? 'Trade Republic'};
 		if (prev) {
 			prev.unitats += c.quantitat;
 			prev.aportat += c.import;
 			prev.baseFiscal += c.import;
+			prev.trams.push(tram);
 		} else {
 			perSimbol.set(c.simbol, {
 				id: `cripto-${c.simbol}`,
@@ -1220,6 +1232,7 @@ function actiusSimulables(d) {
 				aportat: c.import,
 				baseFiscal: c.import,
 				preuAra: c.preu_ara,
+				trams: [tram],
 			});
 		}
 	}
@@ -1253,8 +1266,8 @@ function parsejarPreuSim(s) {
 }
 function calcularNetSim(a, preuObj, costos) {
 	const brut = a.unitats * preuObj;
-	const spread = a.esCripto ? brut * (costos?.spread_cripto ?? 0.0166) : 0;
-	const ordre = brut > 0 ? (costos?.ordre ?? 1) : 0;
+	const spread = a.trams ? a.trams.reduce((s, t) => s + t.unitats * preuObj * t.part, 0) : a.esCripto ? brut * (costos?.spread_cripto ?? 0.0166) : 0;
+	const ordre = brut > 0 ? (a.trams ? a.trams.reduce((s, t) => s + t.fix, 0) : (costos?.ordre ?? 1)) : 0;
 	const venda = Math.max(0, brut - spread - ordre);
 	const guanyFiscal = venda - a.baseFiscal;
 	const impost = Math.max(0, guanyFiscal) * (costos?.impost ?? 0.19);
@@ -1337,7 +1350,7 @@ function simuladorVenda() {
 					})
 					.join('')}</tbody>
 			</table></div>
-			<p class="m-peu">Calculat amb el que tens comprat (${amagat ? '••••' : xifraFina(actiu.baseFiscal)} posats). Descompta ${eur(costos.ordre)} de venda${actiu.esCripto ? `, un ${(costos.spread_cripto * 100).toLocaleString("ca-ES", {maximumFractionDigits: 1})} % de diferència de preu` : ''} i el ${Math.round(costos.impost * 100)} % d’Hisenda si hi ha guany.</p>
+			<p class="m-peu">Calculat amb el que tens comprat (${amagat ? '••••' : xifraFina(actiu.baseFiscal)} posats). ${actiu.trams ? `Descompta el que costa vendre a cada lloc (${actiu.trams.map((t) => `${esc(t.on)}: ${(t.part * 100).toLocaleString('ca-ES', {maximumFractionDigits: 2})} %${t.fix ? ` i ${eur(t.fix)}` : ''}`).join('; ')})` : `Descompta ${eur(costos.ordre)} de venda`} i el ${Math.round(costos.impost * 100)} % d’Hisenda si hi ha guany.</p>
 		</div>
 	</section>`;
 }

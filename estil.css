@@ -1251,3 +1251,10 @@ main.pantalla .m-titol, main.pantalla .s-titol { scroll-margin-top: 80px; }
 .pt-xifra { align-items: flex-start; }
 .pt-fitxa[aria-pressed='true'] { background: color-mix(in srgb, var(--pt-c) 14%, var(--panell)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pt-c) 70%, transparent); }
 .pt-fitxa[aria-pressed='true'] svg { color: var(--pt-c); }
+
+/* el Bitcoin: a quin preu no perdria res (el valor que importa, en daurat) */
+.m-posicions p.m-zero { padding: 10px 12px; border-radius: 10px; background: rgba(var(--a), 0.08); }
+.m-posicions p.m-zero b { color: var(--accent); }
+.m-posicions p.m-zero.puja { background: rgba(var(--ok-rgb), 0.08); }
+.m-moneda .m-compres td small.m-dia { display: block; margin-top: 3px; font-size: 11px; color: var(--text-3); font-family: var(--lletra, inherit); }
+.m-moneda .m-compres td, .m-moneda .m-compres th { padding-left: 4px; padding-right: 4px; }
