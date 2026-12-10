@@ -1258,3 +1258,22 @@ main.pantalla .m-titol, main.pantalla .s-titol { scroll-margin-top: 80px; }
 .m-posicions p.m-zero.puja { background: rgba(var(--ok-rgb), 0.08); }
 .m-moneda .m-compres td small.m-dia { display: block; margin-top: 3px; font-size: 11px; color: var(--text-3); font-family: var(--lletra, inherit); }
 .m-moneda .m-compres td, .m-moneda .m-compres th { padding-left: 4px; padding-right: 4px; }
+
+/* les seves compres a la gràfica (cercle daurat buit), la ratlla del seu preu mitjà i, a sota, les xifres */
+.m-grafic .m-mitja { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed rgba(var(--a), 0.85); pointer-events: none; }
+.m-grafic .m-mitja em { position: absolute; left: 0; bottom: 3px; font: 600 11px var(--lletra, inherit); font-style: normal; color: var(--accent); background: var(--panell); padding: 0 6px 0 0; }
+.m-grafic .m-compra { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 3px solid var(--accent); background: var(--panell); box-shadow: 0 0 0 3px var(--panell); }
+.m-compres-sota { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; }
+.m-veredicte { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 15px; font-weight: 700; background: rgba(var(--t), 0.05); }
+.m-veredicte.puja { color: var(--ok); background: rgba(var(--ok-rgb), 0.08); }
+.m-veredicte.baixa { color: var(--dolent); }
+.m-veredicte small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.m-compres-sota ul { list-style: none; margin: 0; padding: 0; }
+.m-compres-sota li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--vora); font-size: 14px; }
+.m-compres-sota li > i { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--accent); }
+.m-compres-sota li > span { flex: 1; min-width: 0; }
+.m-compres-sota li small { display: block; font-size: 12px; color: var(--text-3); }
+.m-compres-sota li > b { font-family: var(--mono); text-align: right; }
+.m-compres-sota li > b small { font-weight: 500; }
+.m-compres-sota .puja { color: var(--ok); }
+.m-compres-sota .baixa { color: var(--dolent); }

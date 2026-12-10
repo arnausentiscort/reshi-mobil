@@ -3,7 +3,7 @@
 // t'importa" de cada notícia, les notes dels projectes i l'activitat (passos i gimnàs). El codi es posa un cop i el mòbil
 // el recorda. Els passos arriben amb una drecera d'iOS que obre aquesta web amb #passos=8420&dia=2026-11-02 (i el
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
-import {COLOR_RESERVA, COLORS_PARTS, colorDe, colorVariacio, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
+import {COLOR_RESERVA, COLORS_PARTS, colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
 import {ICONES} from './icones.js';
 import {PORTADES} from './portades.js';
 
@@ -1023,11 +1023,18 @@ const GRAFICS = ['msci', 'btc'];
 const AMB_BCE = false;
 // l'avís de moviments forts només parla de la borsa i les cripto
 const FORA_DE_L_AVIS = ['or', 'brent', 'eurusd'];
-const linia = (serie, puja, marques = [], eixos = null) => {
+const linia = (serie, puja, marques = [], eixos = null, sobre = null) => {
 	const min = Math.min(...serie);
 	const max = Math.max(...serie);
-	const pts = serie.map((v, i) => `${((i / (serie.length - 1)) * 100).toFixed(2)},${(30 - ((v - min) / (max - min || 1)) * 26 - 2).toFixed(2)}`).join(' ');
-	return `<div class="m-grafic"><svg class="m-linia ${puja ? 'puja' : 'baixa'}" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,30 ${pts} 100,30"/><polyline points="${pts}" vector-effect="non-scaling-stroke"/></svg>${marques
+	// amb compres seves, l'escala s'eixampla perquè hi càpiguen el seu preu mitjà i els punts on va comprar
+	const [emin, emax] = sobre ? [sobre.min, sobre.max] : [min, max];
+	const pts = serie.map((v, i) => `${((i / (serie.length - 1)) * 100).toFixed(2)},${(30 - ((v - emin) / (emax - emin || 1)) * 26 - 2).toFixed(2)}`).join(' ');
+	const meu = sobre
+		? `${sobre.liniaY != null ? `<span class="m-mitja" style="top:${(sobre.liniaY / 30) * 100}%"><em>el teu preu</em></span>` : ''}${sobre.punts
+				.map((c) => `<span class="m-compra" style="left:${c.x}%;top:${(c.y / 30) * 100}%" title="Vas comprar el ${dataBarra(c.data)} a ${esc(c.on)}"></span>`)
+				.join('')}`
+		: '';
+	return `<div class="m-grafic"><svg class="m-linia ${puja ? 'puja' : 'baixa'}" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,30 ${pts} 100,30"/><polyline points="${pts}" vector-effect="non-scaling-stroke"/></svg>${meu}${marques
 		.map(
 			(x) =>
 				`<button type="button" class="m-marca ${x.efecte} ${x.fets.length > 1 ? 'moltes' : ''}" style="left:${x.x}%;top:${(x.y / 30) * 100}%" data-noticia-cartera="${x.fets[0].id}" aria-label="${x.fets.length} notícies del ${dataBarra(x.data)}" title="${esc(x.fets.map((f) => f.titol).join(' · '))}">${x.fets.length > 1 ? x.fets.length : ''}</button>`,
@@ -1158,6 +1165,24 @@ function monedaMeva(m, compres) {
 			.map((c) => `<tr><td><em class="m-etiq">${esc(c.on ?? 'Trade Republic')}</em><small class="m-dia">${new Date(c.data + 'T12:00').toLocaleDateString('ca-ES', {day: 'numeric', month: 'short'})}</small></td><td>${eur(c.import)}</td><td>${preuEurM(c.preu)}</td><td class="${c.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(c.guany)}</td></tr>`)
 			.join('')}</tbody></table></div>
 		<p class="m-peu">Vendre-ho no costa el mateix a tot arreu: ${compres.map((c) => `a ${esc(c.on ?? 'Trade Republic')}, uns ${eur(c.cost_venda ?? 0)}`).join('; ')}. Si ho venguessis tot avui, te’n quedarien ${xifraFina(m.net)}.</p></li>`;
+}
+
+// sota la gràfica: les seves compres, d'una ullada (si està en positiu o no i cada compra amb com va ara)
+function compresSota(meves, fmt) {
+	const amagat = estat.amagat;
+	const guany = meves.valor - meves.posat;
+	const amunt = meves.pct >= 0;
+	return `<div class="m-compres-sota">${
+		meves.mitja && meves.preuAra
+			? `<p class="m-veredicte ${amunt ? 'puja' : 'baixa'}">${amunt ? '↗' : '↘'} <span>${amunt ? 'En positiu' : 'Encara en negatiu'}: ${pct(meves.pct)}${amagat ? '' : ` (${signeFi(guany)})`}<small>El teu preu mitjà és ${esc(fmt(meves.mitja))}; ara és ${esc(fmt(meves.preuAra))}.</small></span></p>`
+			: ''
+	}<ul>${[...meves.compres]
+		.reverse()
+		.map(
+			(c) =>
+				`<li><i></i><span>${esc(dataCurta(c.data))} · ${esc(c.on)}<small>comprat a ${esc(fmt(c.preu))}${amagat ? '' : ` · ${eur(c.import)}`}</small></span><b class="${c.guany >= 0 ? 'puja' : 'baixa'}">${pct(c.pct)}${amagat ? '' : `<small>${signeFi(c.guany)}</small>`}</b></li>`,
+		)
+		.join('')}</ul></div>`;
 }
 
 // els seus diners de debò: el compte, el pla (compres estimades fins que n'hi ha la real) i les cripto
@@ -1477,7 +1502,12 @@ function vistaMercat() {
 			return `<article class="m-actiu gran ${a.canvis.setmana >= 0 ? 'puja' : 'baixa'}">
 		<header><b>${esc(a.nom)}</b><span class="m-setmana ${a.canvis.setmana > 0 ? 'puja' : a.canvis.setmana < 0 ? 'baixa' : ''}">${a.canvis.setmana >= 0 ? '↗' : '↘'} ${pct(a.canvis.setmana)}</span></header>
 		${xifraPrincipal}
-		${linia(a.serie, a.canvis.mes >= 0, marquesSobre(a.serie, a.dates, fetsDe(estat.dades.edicio.targetes, a.id, estat.dades.edicio.data)), {dates: a.dates, fmt: (v) => preu({...a, preu: v})})}
+		${(() => {
+			const meves = compresDe(estat.diners, a.id);
+			const sobre = meves ? compresSobre(a.serie, a.dates, meves) : null;
+			const fmt = (v) => preu({...a, preu: v});
+			return `${linia(a.serie, a.canvis.mes >= 0, marquesSobre(a.serie, a.dates, fetsDe(estat.dades.edicio.targetes, a.id, estat.dades.edicio.data), sobre), {dates: a.dates, fmt}, sobre)}${meves ? compresSota(meves, fmt) : ''}`;
+		})()}
 		${s?.actius?.[a.id] ? `<p>${esc(s.actius[a.id])}</p>` : ''}
 		<small class="m-mes">${a.canvis.dia !== undefined && a.dia_data ? `<span class="m-dia ${Math.abs(a.canvis.dia) >= 1.5 ? (a.canvis.dia < 0 ? 'baixa fort' : 'puja fort') : ''}">${esc(dataCurta(a.dia_data))}: ${pct(a.canvis.dia)}</span> · ` : ''}Un mes: ${pct(a.canvis.mes)}</small>
 	</article>`;

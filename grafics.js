@@ -106,10 +106,10 @@ export function fetsDe(targetes, actiu, dataEdicio) {
 /** On cau cada fet a la línia del preu (la mateixa escala que el gràfic: x de 0 a 100, y de 0 a 30): sobre l'últim
  * tancament d'aquell dia o d'abans. Els del mateix punt van junts en una sola marca (`fets`); l'efecte és el de tots si
  * coincideixen, i si no, "depen". Els de fora del gràfic no hi són. */
-export function marquesSobre(serie, dates, fets) {
+export function marquesSobre(serie, dates, fets, rang = null) {
 	if (!dates?.length || dates.length !== serie.length) return [];
-	const min = Math.min(...serie);
-	const max = Math.max(...serie);
+	const min = rang?.min ?? Math.min(...serie);
+	const max = rang?.max ?? Math.max(...serie);
 	const marques = new Map();
 	for (const f of fets) {
 		if (f.data < dates[0]) continue;
@@ -129,4 +129,51 @@ export function perActiu(targetes) {
 		const compte = (e) => llista.filter((y) => y.x.efecte === e).length;
 		return {actiu, llista, bo: compte('bo'), dolent: compte('dolent'), depen: compte('depen')};
 	}).filter((g) => g.llista.length);
+}
+
+/** Les compres de l'Arnau d'un actiu de les gràfiques del Mercat ('msci' o 'btc'), de la més antiga a la més nova: el dia,
+ * el preu al qual va comprar, el que hi va posar, on, i com va ara cada compra. També el preu mitjà (el que li surt de
+ * mitjana cada unitat) i el preu d'ara. Sense compres, null. */
+export function compresDe(meus, id) {
+	if (!meus) return null;
+	let compres = [];
+	let preuAra = null;
+	if (id === 'msci') {
+		const inv = (meus.inversions ?? []).find((i) => i.id === 'msci');
+		if (!inv) return null;
+		preuAra = inv.preu_ara;
+		compres = (inv.compres ?? []).filter((c) => !c.saveback && !c.estimada).map((c) => ({data: c.data, preu: c.preu, import: c.import, unitats: c.participacions, on: 'Trade Republic'}));
+	} else if (id === 'btc') {
+		const btcs = (meus.cripto ?? []).filter((c) => c.simbol.toUpperCase().startsWith('BTC'));
+		preuAra = btcs[0]?.preu_ara ?? null;
+		compres = btcs.map((c) => ({data: c.data, preu: c.preu, import: c.import, unitats: c.quantitat, on: c.on ?? 'Trade Republic'}));
+	}
+	if (!compres.length) return null;
+	compres.sort((a, b) => a.data.localeCompare(b.data));
+	for (const c of compres) {
+		c.valor = preuAra ? c.unitats * preuAra : c.import;
+		c.guany = c.valor - c.import;
+		c.pct = c.import ? (c.valor / c.import - 1) * 100 : 0;
+	}
+	const unitats = compres.reduce((s, c) => s + c.unitats, 0);
+	const posat = compres.reduce((s, c) => s + c.import, 0);
+	const mitja = unitats ? posat / unitats : null;
+	return {compres, mitja, preuAra, posat, valor: compres.reduce((s, c) => s + c.valor, 0), pct: mitja && preuAra ? (preuAra / mitja - 1) * 100 : 0};
+}
+
+/** On van les compres i el preu mitjà sobre la gràfica (x de 0 a 100, y de 0 a 30, com la línia). L'escala s'eixampla
+ * perquè hi càpiguen el preu mitjà i el de cada compra; les compres d'abans del primer dia de la gràfica no hi surten
+ * (però sí a la llista de sota). */
+export function compresSobre(serie, dates, meves) {
+	const dins = meves && dates?.length === serie.length ? meves.compres.filter((c) => c.data >= dates[0]) : [];
+	const valors = [...serie, ...dins.map((c) => c.preu), ...(meves?.mitja ? [meves.mitja] : [])];
+	const min = Math.min(...valors);
+	const max = Math.max(...valors);
+	const y = (v) => 30 - ((v - min) / (max - min || 1)) * 26 - 2;
+	const punts = dins.map((c) => {
+		let i = dates.length - 1;
+		while (i > 0 && dates[i] > c.data) i--;
+		return {...c, x: (i / (serie.length - 1)) * 100, y: y(c.preu)};
+	});
+	return {min, max, punts, liniaY: meves?.mitja ? y(meves.mitja) : null};
 }
