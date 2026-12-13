@@ -894,7 +894,7 @@ function dadesCoses() {
 const colorCosa = (c) => colorDe(c.projecte ?? (c.regal ? 'regals' : 'meu'));
 function filaCosa(c, ambProjecte) {
 	const on = c.on || (c.enllac ? botiga(c.enllac) : '');
-	const cos = `<span class="ll-icona-cosa ${c.estat === 'comprada' ? 'feta' : ''}">${icona(c.estat === 'comprada' ? 'fet' : `c-${c.icona ?? 'paquet'}`, 20)}</span>
+	const cos = `<span class="ll-icona-cosa ${c.estat === 'comprada' ? 'feta' : ''}">${icona(`c-${c.icona ?? 'paquet'}`, 20)}${c.estat === 'comprada' ? `<i class="ll-fet">${icona('fet', 10)}</i>` : ''}</span>
 		<span class="ll-text"><b>${esc(c.nom)}</b><small>${[
 			c.quantitat && c.quantitat !== '1' ? `<span>${esc(c.quantitat)}</span>` : '',
 			on ? `<span class="ll-on">${esc(on)}</span>` : '',
