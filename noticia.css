@@ -1,0 +1,38 @@
+/* El cos d'una notícia amb el format nou (mobil/noticia.js): el mateix a Reshi (ordinador) i al mòbil. */
+
+/* les paraules clau: es poden llegir en diagonal */
+.clau { font-weight: 650; color: var(--fort); background: linear-gradient(transparent 58%, rgba(var(--a), 0.28) 58%); padding: 0 1px; border-radius: 2px; }
+
+.nt-part h3 { margin: 0 0 var(--espai-2); font-size: var(--m-cos); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fort); }
+.nt-part p { margin: 0; font-size: var(--m-sub); line-height: 1.55; color: var(--text); text-wrap: pretty; }
+.nt-part p + p { margin-top: var(--espai-3); }
+.pot-passar { padding: var(--espai-4); border-radius: var(--r-m); background: rgba(var(--a), 0.08); }
+.pot-passar h3 { color: var(--accent); }
+
+/* el gràfic petit: barres per comparar o una part d'un total */
+.nt-grafic { margin: 0; display: flex; flex-direction: column; gap: var(--espai-3); padding: var(--espai-4); border-radius: var(--r-m); background: rgba(var(--t), 0.04); }
+.nt-grafic figcaption { font-size: var(--m-nota); color: var(--text-2); }
+.nt-grafic-fila { display: flex; flex-direction: column; gap: 6px; }
+.nt-grafic-noms { display: flex; align-items: baseline; justify-content: space-between; gap: var(--espai-3); font-size: var(--m-nota); color: var(--text-2); }
+.nt-grafic-noms b { font-size: var(--m-cos); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.nt-grafic-pista { height: 10px; border-radius: 5px; overflow: hidden; background: rgba(var(--t), 0.07); }
+.nt-grafic-pista i { display: block; height: 100%; border-radius: 5px; background: rgba(var(--t), 0.32); transform-origin: left; animation: nt-creix 600ms var(--molla) both; }
+.destaca .nt-grafic-noms b { color: var(--accent); }
+.destaca .nt-grafic-pista i, .part .nt-grafic-pista i { background: var(--accent); }
+.nt-grafic-xifra { display: flex; align-items: baseline; gap: var(--espai-2); }
+.nt-grafic-xifra b { font-size: var(--m-titol); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--accent); }
+.nt-grafic-xifra span { font-size: var(--m-cos); color: var(--text-2); }
+@keyframes nt-creix { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .nt-grafic-pista i { animation: none; } }
+
+/* Per aprendre més: plegat; el detall tècnic, en més petit */
+.nt-aprendre { border-top: 1px solid var(--vora); }
+.nt-aprendre summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--m-cos); font-weight: 600; color: var(--text-2); cursor: pointer; list-style: none; }
+.nt-aprendre summary::-webkit-details-marker { display: none; }
+.nt-aprendre summary::after { content: ''; width: 7px; height: 7px; margin-right: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--rapid) var(--molla); }
+.nt-aprendre[open] summary::after { transform: rotate(-135deg); }
+.nt-aprendre summary:hover { color: var(--text); }
+.nt-aprendre div { padding-bottom: var(--espai-2); }
+.nt-aprendre p { margin: 0; font-size: var(--m-cos); line-height: 1.6; color: var(--text-2); }
+.nt-aprendre p + p { margin-top: var(--espai-3); }
+.nt-cos-nou { display: flex; flex-direction: column; gap: var(--espai-5); }

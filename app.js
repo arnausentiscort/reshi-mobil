@@ -5,6 +5,7 @@
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
 import {COLOR_RESERVA, COLORS_PARTS, colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
 import {ICONES} from './icones.js';
+import {cosHtml, cosNoticia, resalta} from './noticia.js';
 import {PORTADES} from './portades.js';
 
 const TEMES = {
@@ -238,11 +239,12 @@ const etiqueta = (tema, nova, actualitzada, vista = false) =>
 // el que es desa com a llegit: l'id, o l'id i la data de l'última actualització (així una actualitzada torna a ser nova)
 const clau = (t) => t.clau ?? t.id;
 const abans = (t) => (t.titol_abans ? `<small class="abans">Abans: ${esc(t.titol_abans)}</small>` : '');
-const haPassat = (t) =>
+// les actualitzacions (amb les **paraules clau** ressaltades); a les notícies amb el format nou (mobil/noticia.js) es diuen "Última hora"
+const haPassat = (t, nou = false) =>
 	t.actualitzacions?.length
-		? `<section class="ha-passat"><h3>Què ha passat</h3>${[...t.actualitzacions]
+		? `<section class="ha-passat"><h3>${nou ? 'Última hora' : 'Què ha passat'}</h3>${[...t.actualitzacions]
 				.reverse()
-				.map((a) => `<div><b>${esc(dataCurta(a.data))} · ${esc(a.titol)}</b>${(Array.isArray(a.text) ? a.text : [a.text]).map((x) => `<p>${esc(x)}</p>`).join('')}</div>`)
+				.map((a) => `<div><b>${esc(dataCurta(a.data))} · ${esc(a.titol)}</b>${(Array.isArray(a.text) ? a.text : [a.text]).map((x) => `<p>${resalta(x)}</p>`).join('')}</div>`)
 				.join('')}</section>`
 		: '';
 
@@ -1808,8 +1810,11 @@ function vistaLector() {
 			${abans(t)}
 			${xifra(t, 'xifra gran')}
 			<p class="entradeta">${esc(t.frase)}</p>
-			${haPassat(t)}
-			<section class="explica"><h3>${t.actualitzacions?.length ? 'D’on venia' : 'Què passa'}</h3>${(Array.isArray(t.que_passa) ? t.que_passa : [t.que_passa]).map((x) => `<p>${esc(x)}</p>`).join('')}</section>
+			${
+				cosNoticia(t)
+					? cosHtml(t, haPassat(t, true))
+					: `${haPassat(t)}<section class="explica"><h3>${t.actualitzacions?.length ? 'D’on venia' : 'Què passa'}</h3>${(Array.isArray(t.que_passa) ? t.que_passa : [t.que_passa]).map((x) => `<p>${esc(x)}</p>`).join('')}</section>`
+			}
 			${t.dades?.length ? `<section><h3>Les dades</h3><dl class="dades">${t.dades.map((d) => `<div><dt>${esc(d.valor)}</dt><dd>${esc(d.que)}</dd></div>`).join('')}</dl></section>` : ''}
 			${
 				t.fotos?.length
