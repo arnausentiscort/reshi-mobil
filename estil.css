@@ -919,9 +919,6 @@ a.trofeu-obrir { text-decoration: none; }
 .avui-mercat-dia { font-family: var(--mono); font-size: 13px; font-weight: 700; }
 .avui-mercat .m-grafic { width: 100%; }
 .avui-mercat .m-linia { height: 64px; }
-.avui-mercat-fort { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: var(--r-s); font-size: 12px; font-weight: 700; color: var(--dolent); background: rgba(229, 83, 75, 0.1); }
-.avui-mercat-fort.calma { color: var(--text-3); background: rgba(255, 255, 255, 0.04); }
-.avui-mercat-fort em { flex: none; font-style: normal; font-weight: 700; color: var(--or); }
 
 /* =====================================================================================================
    El sistema aplicat al mòbil (10/11/2026, ESTIL.md): sense etiquetes en majúscules ni resplendors, llistes en una sola
@@ -1026,8 +1023,6 @@ h2.etiqueta { font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color
 .resum-fitxes > * { color: var(--text-2); }
 .resum-fitxes .ic { color: var(--text-2); }
 .avui-mercat-mes, .avui-mercat-dia { font-family: var(--lletra); font-weight: 600; }
-.avui-mercat-fort, .avui-mercat-fort.calma { font-weight: 500; color: var(--text-2); background: rgba(var(--t), 0.05); }
-.avui-mercat-fort em { color: var(--or); font-weight: 600; }
 
 /* Despeses, cartera i títols de secció (amb el codi): xifres quietes, barres grises, res de barra daurada al títol */
 .m-titol { font-size: var(--m-titol); font-weight: 700; letter-spacing: -0.02em; }
@@ -1118,13 +1113,6 @@ main.pantalla .m-titol, main.pantalla .s-titol { scroll-margin-top: 80px; }
 .llista.tot-llegit .fila.vista .fila-foto { filter: none; }
 
 /* --- l'Avui: els teus diners al davant, i el preu del MSCI i del Bitcoin a sota del gràfic --- */
-.avui-mercat-preus { display: flex; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: var(--m-nota); color: var(--text-3); }
-.avui-mercat-preus b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fort); }
-.avui-mercat-preus i { font-style: normal; font-weight: 600; }
-.avui-mercat-preus i.puja { color: var(--bo); }
-.avui-mercat-preus i.baixa { color: var(--dolent); }
-.resum-fitxes .avui-mercat-preus b { font-size: inherit; font-weight: 600; line-height: inherit; letter-spacing: 0; }
-.resum-fitxes .avui-mercat-preus > span { white-space: nowrap; }
 
 /* el % de la setmana d'una cripto, a la dreta de la capçalera de la posició */
 .m-posicions header span.puja, .m-posicions header span.baixa { margin-left: auto; font-weight: 700; }
@@ -1136,13 +1124,6 @@ main.pantalla .m-titol, main.pantalla .s-titol { scroll-margin-top: 80px; }
 .avui-mercat-cap-dreta { display: inline-flex; align-items: center; gap: var(--espai-2); }
 .avui-ull { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-xs); color: var(--text-3); background: rgba(var(--t), 0.06); cursor: pointer; }
 .avui-ull::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
-.avui-desglossament { display: flex; flex-wrap: wrap; gap: var(--espai-1) var(--espai-4); width: 100%; margin: 2px 0; }
-.avui-pos { display: flex; align-items: baseline; gap: 6px; font-size: var(--m-nota); }
-.avui-pos span { color: var(--text-3); }
-.avui-pos b { font-family: var(--lletra); font-size: var(--m-nota); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fort); }
-.avui-pos i { font-style: normal; font-size: var(--m-nota); font-weight: 600; font-variant-numeric: tabular-nums; }
-.avui-pos i.puja { color: var(--bo); }
-.avui-pos i.baixa { color: var(--dolent); }
 .avui-amagat-nota { font-size: var(--m-nota); color: var(--text-3); }
 
 /* Mercat: capçalera de Preus i Els meus diners amb botó d'amagar, i diners reals a les targetes de Preus */
@@ -1279,3 +1260,29 @@ main.pantalla .m-titol, main.pantalla .s-titol { scroll-margin-top: 80px; }
 .m-compres-sota li > b small { font-weight: 500; }
 .m-compres-sota .puja { color: var(--ok); }
 .m-compres-sota .baixa { color: var(--dolent); }
+
+/* --- l'Avui (22/12/2026): els diners amb la barra i una llista curta en lloc de quatre caixes --- */
+.resum-fitxes > .avui-mercat { gap: var(--espai-2); padding: var(--espai-4); border-radius: var(--r-l); }
+.avui-mercat-cap .etiqueta { font-size: var(--m-nota); color: var(--text-3); }
+.avui-mercat-cos { flex-direction: column; align-items: flex-start; gap: var(--espai-1); }
+.avui-mercat-cos strong { font-size: 36px; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.avui-guany { font-size: var(--m-cos); color: var(--text-3); }
+.avui-guany i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.avui-guany .puja, .avui-trossos .puja { color: var(--ok); }
+.avui-guany .baixa, .avui-trossos .baixa { color: var(--dolent); }
+.avui-barra { display: flex; gap: 3px; width: 100%; height: 8px; margin: var(--espai-3) 0 var(--espai-1); }
+.avui-barra i { min-width: 4px; border-radius: 4px; }
+.to-0 { background: rgba(var(--t), 0.24); }
+.to-1 { background: var(--accent); }
+.to-2 { background: rgba(var(--t), 0.62); }
+.to-3 { background: rgba(var(--t), 0.42); }
+.avui-trossos { width: 100%; margin: 0; padding: 0; list-style: none; }
+.avui-trossos li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 84px; align-items: baseline; gap: var(--espai-2); padding: 7px 0; font-size: var(--m-cos); color: var(--text); }
+.avui-trossos i { width: 8px; height: 8px; border-radius: 50%; }
+.resum-fitxes .avui-trossos small { font-size: var(--m-nota); font-variant-numeric: tabular-nums; }
+.resum-fitxes .avui-trossos small.puja { color: var(--ok); }
+.resum-fitxes .avui-trossos small.baixa { color: var(--dolent); }
+.resum-fitxes .avui-trossos b { font-size: var(--m-cos); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.avui-peu { font-size: var(--m-nota); line-height: 1.45; color: var(--text-3); }
+.s-fila > .ic { flex: none; color: var(--text-3); opacity: 0.7; }
+.m-queve li.aviat .m-quan { color: var(--text-2); }
