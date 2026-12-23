@@ -2,7 +2,6 @@
    fa servir l'ordinador. Pensat per al polze: pestanyes a baix, lectura a pantalla
    completa passant d'una notícia a l'altra lliscant. */
 
-@font-face { font-family: 'JetBrains Mono'; font-weight: 700; font-display: swap; src: url(fonts/jetbrains-mono-latin-800-normal.woff2) format('woff2'); }
 
 :root {
 	--costat: max(16px, env(safe-area-inset-left, 0px));

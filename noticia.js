@@ -9,6 +9,13 @@
 const escapa = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
 /** Un text amb **paraules clau** a HTML: tot escapat, les clau dins de <strong class="clau">. */
+// la foto de la notícia; si la de la font és un logo o la imatge genèrica de compartir, una altra que sigui una foto de debò
+const GENERICA = /logo|default|placeholder|\/(og|share|social)[-_a-z]*\.(jpe?g|png|webp)/i;
+export const fotoDe = (n) => {
+	const una = n?.fotos?.find((f) => !GENERICA.test(f.url))?.url;
+	return n?.imatge && !GENERICA.test(n.imatge) ? n.imatge : (una ?? n?.imatge ?? null);
+};
+
 export function resalta(text) {
 	return String(text ?? '')
 		.split(/\*\*(.+?)\*\*/g)

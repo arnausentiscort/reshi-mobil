@@ -3,10 +3,10 @@
 // t'importa" de cada notícia, les notes dels projectes i l'activitat (passos i gimnàs). El codi es posa un cop i el mòbil
 // el recorda. Els passos arriben amb una drecera d'iOS que obre aquesta web amb #passos=8420&dia=2026-11-02 (i el
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
-import {COLOR_RESERVA, COLORS_PARTS, colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
-import {ICONES} from './icones.js';
-import {cosHtml, cosNoticia, resalta} from './noticia.js';
-import {PORTADES} from './portades.js';
+import * as A from './avui.js';
+import {colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
+import {cosHtml, cosNoticia, resalta, fotoDe} from './noticia.js';
+import {capcalera, esc, icona, liniaDia, pintarElCel, quiet} from './pantalla.js';
 
 const TEMES = {
 	espai: {nom: 'Espai', icona: 'coet'},
@@ -49,10 +49,6 @@ const MESOS_LLARGS = ['de gener', 'de febrer', 'de març', 'd’abril', 'de maig
 const dia = (s) => new Date(`${s}T12:00:00`);
 const dataLlarga = (s) => `${DIES[dia(s).getDay()]}, ${dia(s).getDate()} ${MESOS_LLARGS[dia(s).getMonth()]}`;
 const dataCurta = (s) => `${DIES_CURTS[dia(s).getDay()]} ${dia(s).getDate()} ${MESOS[dia(s).getMonth()]}`;
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
-const icona = (nom, mida = 18) =>
-	`<svg class="ic" width="${mida}" height="${mida}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nom] ?? ''}</svg>`;
-
 // el que el mòbil recorda (sempre amb try: hi ha navegadors que no deixen)
 const guardat = {
 	llegir(k, def) {
@@ -73,7 +69,6 @@ const guardat = {
 const modeClar = () => document.documentElement.dataset.mode === 'clar';
 const posarMode = (m) => {
 	document.documentElement.dataset.mode = m;
-	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', m === 'clar' ? '#f5f5f7' : '#0f0f10');
 	guardat.posar('reshi-mode', m);
 };
 posarMode(guardat.llegir('reshi-mode', 'fosc'));
@@ -101,6 +96,8 @@ const estat = {
 	activitatReshi: null, // el que ja té Reshi (del privat.json): dies, objectius i partits
 	desat: null, // l'avís de dalt quan una drecera acaba de desar alguna cosa
 	cosesReshi: null, // la llista que té Reshi (del privat.json)
+	perBotiga: guardat.llegir('reshi-per-botiga', false) === true, // la Llista agrupada per botigues en lloc de per projectes
+	vistaMercat: 'setmana', // la part del Mercat oberta: setmana, diners, futur o dins
 	filtreLlista: 'tot', // tot, meu, regals o l'id d'un projecte
 	carta: false, // la carta de regals oberta
 	mesDespeses: null, // el mes que es mira a les despeses (per defecte, l'últim sencer)
@@ -122,6 +119,7 @@ const aplicar = (obert) => {
 	estat.idees = obert?.idees ?? null; // les idees que ja té Reshi
 	estat.projectes = obert?.projectes ?? null; // la nota de cada projecte de la vitrina (què ha fet, què falta)
 	estat.diners = obert?.diners ?? null; // els seus diners de debò
+	estat.resum = obert?.avui ?? null; // el que cal per dir què importa avui: extractes que falten, ritme del mes i torn de nit
 	estat.despeses = obert?.despeses ?? null; // on se'n van els diners cada mes (despeses.py)
 	estat.calendari = obert?.calendari ?? null; // els pròxims dies del Google Calendar (només lectura)
 	for (const id of obert?.vistes ?? []) estat.vistes.add(id); // les que ja va llegir a l'ordinador
@@ -173,36 +171,6 @@ const meves = () => estat.dades.edicio.targetes.filter((t) => !TEMES_MERCAT.incl
 const deFiltre = (f) => (f.id === 'economia' ? estat.dades.edicio.targetes : meves()).filter((t) => !f.temes || f.temes.includes(t.tema));
 const targetesVisibles = () => deFiltre(FILTRES.find((f) => f.id === estat.filtre) ?? FILTRES[0]).sort(ordre);
 
-// la portada de la secció: el dibuix, el nom, quantes, la xifra de la principal i el proper esdeveniment de l'agenda
-const graficPortada = (serie) => {
-	if (!serie || serie.length < 2) return '';
-	const W = 820, H = 190;
-	const min = Math.min(...serie), max = Math.max(...serie);
-	const pts = serie.map((v, i) => [W * 0.3 + (i / (serie.length - 1)) * W * 0.7, H - 26 - ((v - min) / (max - min || 1)) * (H - 70)]);
-	const d = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-	const [ux, uy] = pts[pts.length - 1];
-	return `<svg class="pt-art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><polygon points="${W * 0.3},${H} ${d} ${W},${H}" fill="var(--pt-c)" opacity="0.1"/><polyline class="pt-traça" points="${d}" fill="none" stroke="var(--pt-c)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${ux}" cy="${uy}" r="4" fill="var(--pt-c)"/></svg>`;
-};
-const portadaSeccio = (f, llista, agenda) => {
-	const noves = llista.filter((t) => !estat.vistes.has(clau(t))).length;
-	const principal = [...llista].sort((a, b) => b.punts - a.punts)[0];
-	const avui = new Date().toISOString().slice(0, 10);
-	const proper = (agenda ?? []).filter((x) => x.data >= avui && f.temes.includes(x.tema)).sort((a, b) => a.data.localeCompare(b.data))[0];
-	const dies = proper ? Math.round((new Date(`${proper.data}T12:00:00`) - new Date().setHours(12, 0, 0, 0)) / 86400000) : 0;
-	const msci = f.id === 'economia' ? estat.dades.mercat?.actius?.find((x) => x.id === 'msci') : null;
-	const canvi = msci?.canvis?.setmana;
-	const dreta =
-		canvi != null
-			? `<div class="pt-xifra"><b class="${canvi >= 0 ? 'puja' : 'baixa'}">${canvi >= 0 ? '+' : '−'}${Math.abs(Math.round(canvi * 10) / 10).toLocaleString('ca-ES')} %</b><span>el MSCI World aquesta setmana</span></div>`
-			: principal?.xifra
-				? `<div class="pt-xifra"><b>${esc(principal.xifra.valor)}</b><span>${esc(principal.xifra.que)}</span></div>`
-				: '';
-	return `<section class="pt pt-${f.id}" style="--pt-c:${f.color}" aria-label="${esc(f.nom)}">
-		${f.id === 'economia' ? graficPortada(msci?.serie?.slice(-40)) : (PORTADES[f.id] ?? '')}
-		<div class="pt-text"><h2>${esc(f.nom)}</h2><p>${llista.length === 1 ? '1 notícia' : `${llista.length} notícies`}${noves ? ` · ${noves === 1 ? '1 nova' : `${noves} noves`}` : ''}</p></div>
-		${dreta || proper ? `<div class="pt-dreta">${dreta}${proper ? `<div class="pt-proper"><span>${dies <= 0 ? 'avui' : dies === 1 ? 'demà' : `d’aquí a ${dies} dies`}</span> ${esc(proper.text)}</div>` : ''}</div>` : ''}
-	</section>`;
-};
 // el que passa el lector: les de Notícies o, si s'ha obert des del Mercat, les de mercat
 const llistaLector = () => (estat.lectorIds ? estat.lectorIds.map((id) => estat.dades.edicio.targetes.find((t) => t.id === id)).filter(Boolean) : targetesVisibles());
 // les ja llegides al final; les urgents d'entre setmana ("nova") primer, les més noves davant; després, per importància
@@ -219,8 +187,8 @@ const quan = (s) => {
 };
 
 const foto = (t, classe) =>
-	t.imatge
-		? `<span class="${classe}" data-tema="${t.tema}"><img src="${esc(t.imatge)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">${icona(TEMES[t.tema].icona, 28)}</span>`
+	fotoDe(t)
+		? `<span class="${classe}" data-tema="${t.tema}"><img src="${esc(fotoDe(t))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">${icona(TEMES[t.tema].icona, 28)}</span>`
 		: `<span class="${classe}" data-tema="${t.tema}">${icona(TEMES[t.tema].icona, 28)}</span>`;
 
 // la xifra que resumeix la notícia: grossa, en daurat
@@ -260,67 +228,52 @@ const formCodi = (titol, text) => `<form class="cadenat" id="form-codi">
 
 function vistaNoticies() {
 	const e = estat.dades.edicio;
-	const avui = new Date().toISOString().slice(0, 10);
+	const f = FILTRES.find((x) => x.id === estat.filtre) ?? FILTRES[0];
 	const llista = targetesVisibles();
-	const pendents = llista.filter((t) => !estat.llegidesAbans.has(t.id));
+	const pendents = llista.filter((t) => !estat.llegidesAbans.has(clau(t)));
 	const [primera, ...resta] = pendents;
-	const llegides = llista.filter((t) => estat.llegidesAbans.has(t.id));
+	const llegides = llista.filter((t) => estat.llegidesAbans.has(clau(t)));
 	const n = noves();
-	const agenda = e.agenda.filter((a) => a.data >= avui).slice(0, 5);
+	const agenda = e.agenda.filter((a) => a.data >= avui()).slice(0, 5);
+	const proper = f.temes ? e.agenda.filter((a) => a.data >= avui() && f.temes.includes(a.tema)).sort((a, b) => a.data.localeCompare(b.data))[0] : null;
+	const perLlegir = llista.filter((t) => !estat.vistes.has(clau(t))).length;
+	const seccions = FILTRES.filter((x) => x.temes && deFiltre(x).length).sort((a, b) => deFiltre(b).length - deFiltre(a).length);
 	const fila = (t, i) => `<li><button type="button" class="fila ${estat.vots[t.id] === -1 ? 'sobra' : ''} ${estat.vistes.has(clau(t)) ? 'vista' : ''}" data-obrir="${i}">
-		<span class="fila-text">${etiqueta(t.tema, t.nova, t.actualitzada, estat.vistes.has(clau(t)))}<b>${esc(t.titol)}</b>${abans(t)}${xifra(t)}${toques(t)}</span>
+		<span class="fila-text">${etiqueta(t.tema, t.nova, t.actualitzada, estat.vistes.has(clau(t)))}<b>${esc(t.titol)}</b>${xifra(t)}</span>
 		${foto(t, 'fila-foto')}
 	</button></li>`;
-	return `
-	<header class="cap">
-		<span class="sobre">${esc(dataLlarga(e.data))}</span>
-		<h1>${esc(e.titol)}</h1>
-		<p>${esc(e.intro)}</p>
-	</header>
-	<div class="estat-noves">
-		${e.actualitzat ? `<span>Actualitzat ${esc(quan(e.actualitzat))}</span>` : ''}
-		${
-			n
-				? `<b class="noves">${n === 1 ? '1 nova' : `${n} noves`}</b><button type="button" data-llegir-totes>Marcar llegides</button>`
-				: `<b class="al-dia">${icona('fet', 14)} Les has llegit totes</b>`
-		}
-	</div>
+	const frase = f.temes
+		? [perLlegir ? `${perLlegir} per llegir` : 'Totes llegides', proper ? `${quanEs(proper.data)}, ${proper.text}` : ''].filter(Boolean).join('. ')
+		: `Actualitzat ${quan(e.actualitzat ?? `${e.data} 08:00`)}`;
+	return `${cap({
+		nom: 'Notícies',
+		titol: f.temes ? f.nom : n ? (n === 1 ? 'Una notícia per llegir' : `${n} notícies per llegir`) : 'Ja ho has llegit tot',
+		frase,
+		perfil: {
+			tipus: 'barres',
+			que: 'Quantes notícies hi ha de cada tema',
+			punts: seccions.map((x) => ({v: deFiltre(x).length, valor: deFiltre(x).length, nota: x.nom, icona: x.icona, triat: x.id === f.id, dades: `data-filtre="${x.id === f.id ? 'totes' : x.id}"`})),
+		},
+	})}
+	${f.temes ? `<button type="button" class="act-mes-boto" data-filtre="totes">${icona('enrere', 16)} Totes les notícies</button>` : `<button type="button" class="intro" data-intro aria-expanded="false">${esc(e.intro)}</button>`}
 	${estat.personal ? '' : formCodi('La part que va per tu', 'Posa el codi i cada notícia et dirà per què t’importa. El mòbil el recordarà.')}
-	<nav class="pt-fitxes" aria-label="Seccions">${FILTRES.map((f) => {
-		const n = deFiltre(f).length;
-		if (!n && f.id !== 'totes' && estat.filtre !== f.id) return '';
-		return `<button type="button" class="pt-fitxa" data-filtre="${f.id}" aria-pressed="${estat.filtre === f.id}" style="--pt-c:${f.color}">${icona(f.icona, 20)}<span>${esc(f.nom)}</span><small>${n}</small></button>`;
-	}).join('')}</nav>
-	${estat.filtre !== 'totes' ? portadaSeccio(FILTRES.find((f) => f.id === estat.filtre) ?? FILTRES[0], targetesVisibles(), e.agenda) : ''}
 	${
 		primera
 			? `<button type="button" class="portada" data-obrir="0">
 		${foto(primera, 'portada-foto')}
-		<span class="portada-text">${etiqueta(primera.tema, primera.nova, primera.actualitzada)}<h2>${esc(primera.titol)}</h2>${abans(primera)}${xifra(primera)}${toques(primera)}</span>
+		<span class="portada-text">${etiqueta(primera.tema, primera.nova, primera.actualitzada)}<h2>${esc(primera.titol)}</h2>${abans(primera)}<span class="portada-frase">${esc(primera.frase)}</span>${xifra(primera)}</span>
 	</button>`
 			: ''
 	}
-	<ul class="llista">${resta.map((t, i) => fila(t, i + 1)).join('')}</ul>
+	${resta.length ? `<ul class="llista">${resta.map((t, i) => fila(t, i + 1)).join('')}</ul>` : ''}
+	${n && !f.temes ? `<button type="button" class="act-mes-boto" data-llegir-totes>${icona('fet', 16)} Marcar-les totes com a llegides</button>` : ''}
 	${
-		llegides.length
-			? `${pendents.length ? `<h2 class="etiqueta separador">${icona('fet', 12)} Ja llegides</h2>` : ''}
-	<ul class="llista ${pendents.length ? '' : 'tot-llegit'}">${llegides.map((t, i) => fila(t, pendents.length + i)).join('')}</ul>`
+		!f.temes && e.targetes.length - meves().length
+			? `<button type="button" class="act-mes-boto" data-vista="mercat" data-part="setmana">${icona('mercat', 16)} ${e.targetes.length - meves().length} notícies de mercat, al Mercat</button>`
 			: ''
 	}
-	${
-		e.targetes.length - meves().length
-			? `<button type="button" class="cap-mercat" data-vista="mercat">${icona('mercat', 14)} ${e.targetes.length - meves().length} notícies de mercat, al Mercat</button>`
-			: ''
-	}
-	${
-		agenda.length
-			? `<section class="agenda" aria-label="Pròximament">
-		<h2 class="etiqueta">${icona('calendari', 12)} Pròximament</h2>
-		<ol>${agenda.map((a) => `<li data-tema="${a.tema}"><b>${esc(dataCurta(a.data))}</b><span>${esc(a.text)}</span></li>`).join('')}</ol>
-	</section>`
-			: ''
-	}
-	`;
+	${agenda.length && !f.temes ? seccio('Pròximament', `<ol class="dates">${agenda.map((a) => filaData(a.data, a.text)).join('')}</ol>`) : ''}
+	${llegides.length ? seccio('Ja llegides', `<ul class="llista ${pendents.length ? '' : 'tot-llegit'}">${llegides.map((t, i) => fila(t, pendents.length + i)).join('')}</ul>`, llegides.length) : ''}`;
 }
 
 // --- la bústia: els vots, les llegides i les notes arriben sols a Reshi (bustia.py), xifrats amb el codi, per ntfy.sh
@@ -356,6 +309,7 @@ function perEnviar() {
 }
 let enviant = false;
 async function enviar() {
+	if (['localhost', '127.0.0.1'].includes(location.hostname)) return; // una còpia de prova no envia mai res
 	const p = perEnviar();
 	if (enviant || (!Object.keys(p.vots).length && !p.vistes.length && !p.notes.length && !p.activitat.length)) return;
 	const b = await obrirBustia().catch(() => null);
@@ -405,7 +359,7 @@ const AMB_ACTIVITAT = false;
 const AMB_IDEES = false;
 const AMB_PANTALLA = false;
 const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const avui = () => diaDe(new Date());
+const avui = () => diaDe(A.ara());
 const mil = (x) => Math.round(x).toLocaleString('ca-ES');
 // el que escriu la drecera: "8420", "8420.6", "8420,6" o "8.420" (depèn de l'idioma de l'iPhone)
 const llegirPassos = (t) => {
@@ -617,20 +571,8 @@ function mesQuadrets({dies, objectius, partits}) {
 const filaAvui = (vista, titol, detall, valor) =>
 	`<button type="button" class="s-fila" data-vista="${vista}"><span class="s-fila-text"><b>${esc(titol)}</b><small>${esc(detall)}</small></span>${valor != null ? `<span class="s-fila-valor">${esc(valor)}</span>` : ''}${icona('endavant', 15)}</button>`;
 
-// la fitxa dels diners de l'Avui: el que s'ha gastat l'últim mes sencer (o el d'ara), i porta a les Despeses
-function fitxaDespeses() {
-	const d = estat.despeses?.meus;
-	if (!d || !Object.keys(d).length) return '';
-	const mesos = Object.keys(d).sort().reverse();
-	const mes = mesos.find((m) => !d[m].incomplet && m < avui().slice(0, 7)) ?? mesos[0];
-	const nom = NOMS_MESOS[Number(mes.slice(5, 7)) - 1];
-	return filaAvui('despeses', `Gastat ${/^[AEIOU]/.test(nom) ? 'a l’' : 'al '}${nom.toLowerCase()}`, estat.amagat ? 'Xifres amagades' : `Estalvi: ${eur(d[mes].ingressos - d[mes].despesa)}`, estat.amagat ? '•••' : eur(d[mes].despesa));
-}
-// Avui: el resum de l'Arnau. L'activitat al davant, i després com van les notícies i els diners, i la nota per a Reshi
-// la fitxa del Mercat a Avui: el MSCI World (el teu pla) amb el preu, el canvi del dia i de la setmana i la línia del mes;
-// i, si els últims dies hi ha hagut un moviment fort, ho diu aquí mateix
 // el que té invertit de debò (amb el codi posat): quant val ara i quant hi guanya o hi perd
-const xifraFina = (x) => `${x.toLocaleString('ca-ES', Math.abs(x) < 10000 ? {minimumFractionDigits: 2, maximumFractionDigits: 2} : {maximumFractionDigits: 0})} €`;
+const xifraFina = (x) => `${x.toLocaleString('ca-ES', Math.abs(x) < 10000 ? {minimumFractionDigits: 2, maximumFractionDigits: 2} : {maximumFractionDigits: 0})} €`;
 const signeFi = (x) => `${(Math.abs(x) < 0.005 ? 0 : x) >= 0 ? '+' : '−'}${xifraFina(Math.abs(x))}`;
 function meuInvertit() {
 	const inv = estat.diners?.inversions ?? [];
@@ -654,44 +596,49 @@ function criptosAgrupades(d) {
 	}
 	return Object.values(acc);
 }
-function fitxaMercat(msci) {
-	if (!msci) return `<button type="button" class="gran" data-vista="mercat">${icona('mercat', 20)}<b>Mercat</b><small>Com està la borsa</small></button>`;
-	const fort = (estat.dades.mercat?.moviments ?? []).filter((x) => !FORA_DE_L_AVIS.includes(x.id)).sort((a, b) => b.data.localeCompare(a.data) || Math.abs(b.pct) - Math.abs(a.pct))[0];
-	const dia = msci.canvis.dia;
+function dinersAvui(msci) {
 	const d = estat.diners;
+	if (!d) return msci ? `<button type="button" class="diners" data-vista="mercat"><span class="peu">El teu MSCI World</span><strong>${pct(msci.canvis.setmana)}</strong><span class="diners-guany">aquesta setmana, ${preu(msci)}</span></button>` : '';
 	const meu = meuInvertit();
-	// on els té: el compte i cada inversió (la barra ensenya el tros que n'és cada un)
-	const trossos = d
-		? [
-				{nom: 'Al compte', valor: d.compte.saldo_ara, guany: null},
-				...(d.inversions ?? []).filter((i) => i.valor > 0 || i.compres.length > 0).map((i) => ({nom: i.id === 'msci' ? 'MSCI World' : i.nom, valor: i.valor, guany: i.valor - i.aportat - i.saveback})),
-				...criptosAgrupades(d).map((c) => ({nom: c.nom, valor: c.valor, guany: c.guany})),
-			]
-		: [];
-	const desglossament = !d
-		? linia(msci.serie, msci.canvis.setmana >= 0)
-		: estat.amagat
-			? '<span class="avui-amagat-nota">Xifres amagades. Toca l’ull per veure-les.</span>'
-			: `<span class="avui-barra" aria-hidden="true">${trossos.map((x, i) => (x.valor > 0 ? `<i class="to-${i % 4}" style="flex-grow:${x.valor}"></i>` : '')).join('')}</span>
-			<ul class="avui-trossos">${trossos
-				.map((x, i) => `<li><i class="to-${i % 4}" aria-hidden="true"></i><span>${esc(x.nom)}</span>${x.guany != null ? `<small class="${x.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(x.guany)}</small>` : '<small></small>'}<b>${xifraFina(x.valor)}</b></li>`)
-				.join('')}</ul>`;
-	const peu = [d ? `MSCI World ${pct(msci.canvis.setmana)} la setmana` : '', fort ? `${fort.nom} ${pct(fort.pct)} (${quanEs(fort.data)})` : ''].filter(Boolean).join(' · ');
-	return `<div role="button" tabindex="0" class="gran avui-mercat ${msci.canvis.setmana >= 0 ? 'puja' : 'baixa'}" data-vista="mercat">
-		<span class="avui-mercat-cap">
-			<span class="etiqueta">${d ? 'Els teus diners' : 'El teu MSCI World'}</span>
-			<span class="avui-mercat-cap-dreta">
-				${d ? '' : `<span class="avui-mercat-mes ${msci.canvis.setmana >= 0 ? 'puja' : 'baixa'}">${pct(msci.canvis.setmana)} la setmana</span>`}
-				${d ? `<button type="button" class="avui-ull" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}" title="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${icona(estat.amagat ? 'ull-tancat' : 'ull', 16)}</button>` : ''}
-			</span>
-		</span>
-		<span class="avui-mercat-cos">${d ? `<strong>${estat.amagat ? '•••• €' : xifraFina(d.total)}</strong>${meu && !estat.amagat ? `<span class="avui-guany"><i class="${meu.guany < 0 ? 'baixa' : 'puja'}">${signeFi(meu.guany)}</i> amb les inversions</span>` : ''}` : `<strong>${preu(msci)}</strong>${dia !== undefined && msci.dia_data ? `<span class="avui-mercat-dia ${dia < 0 ? 'baixa' : 'puja'}">${esc(dataCurta(msci.dia_data))} ${pct(dia)}</span>` : ''}`}</span>
-		${desglossament}
-		${peu ? `<span class="avui-peu">${esc(peu)}</span>` : ''}
-	</div>`;
+	const trossos = [
+		{nom: 'Al compte', valor: d.compte.saldo_ara, guany: null},
+		...(d.inversions ?? []).filter((i) => i.valor > 0 || i.compres.length > 0).map((i) => ({nom: i.id === 'msci' ? 'MSCI World' : i.nom, valor: i.valor, guany: i.valor - i.aportat - i.saveback})),
+		...criptosAgrupades(d).map((c) => ({nom: c.nom, valor: c.valor, guany: c.guany})),
+	];
+	return `<button type="button" class="diners" data-vista="mercat" data-part="diners">
+		<span class="peu">Els teus diners</span>
+		<strong>${estat.amagat ? '•••• €' : xifraFina(d.total)}</strong>
+		${estat.amagat ? '<span class="diners-guany">Amagats. L’ull de dalt els torna a ensenyar.</span>' : meu ? `<span class="diners-guany"><b class="${meu.guany < 0 ? 'baixa' : 'puja'}">${signeFi(meu.guany)}</b> amb les inversions</span>` : ''}
+		<span class="parts" aria-hidden="true">${trossos.map((x, i) => (x.valor > 0 ? `<i style="flex-grow:${x.valor};opacity:${[1, 0.55, 0.32, 0.2][i] ?? 0.14}"></i>` : '')).join('')}</span>
+		${estat.amagat ? '' : `<span class="trossos">${trossos.map((x, i) => `<span><i style="opacity:${[1, 0.55, 0.32, 0.2][i] ?? 0.14}"></i>${esc(x.nom)}${x.guany != null ? `<small class="${x.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(x.guany)}</small>` : '<small></small>'}<b>${xifraFina(x.valor)}</b></span>`).join('')}</span>`}
+	</button>`;
+}
+// com va el mes: el que ha gastat dia a dia (línia) al costat del que és normal (puntejada); l'últim mes sencer si l'extracte és vell
+function mesAvui() {
+	const m = estat.despeses?.meus;
+	if (!m || !Object.keys(m).length) return '';
+	const r = estat.resum?.ritme;
+	if (!r) {
+		const mes = mesDespeses();
+		return `<div class="s-llista">${filaAvui('despeses', `Despeses ${A.deMes(Number(mes.slice(5)) - 1)}`, 'Per categories, i el que has guardat', estat.amagat ? '•••' : eur(m[mes].despesa))}</div>`;
+	}
+	const gastat = r.ara.at(-1) ?? 0;
+	const dif = r.normal ? gastat - r.normal[Math.min(r.ara.length, r.normal.length) - 1] : null;
+	const max = Math.max(...r.ara, ...(r.normal ?? []), 1);
+	const pts = (xs) => xs.map((v, i) => `${((i / Math.max(1, r.dies - 1)) * 300).toFixed(1)},${(90 - (v / max) * 86).toFixed(1)}`).join(' ');
+	const nom = A.MESOS[Number(r.mes.slice(5)) - 1];
+	const al = /^[aeiou]/.test(nom) ? `A l’${nom}` : `Al ${nom}`;
+	const titol = dif == null ? `${al}, ${estat.amagat ? '•••' : eur(gastat)}` : Math.abs(dif) < 15 ? `${al}, com cada mes` : `${al}, ${estat.amagat ? '' : `${eur(Math.abs(dif))} `}${dif > 0 ? 'més' : 'menys'} del normal`;
+	return `<button type="button" class="mes" data-vista="despeses"><span class="peu">${r.fins < r.dies ? `Fins al dia ${r.fins}` : 'El mes sencer'}${estat.amagat ? '' : `, ${eur(gastat)}`}</span><strong>${titol}</strong>
+		<svg viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true">${r.normal ? `<polyline class="normal" points="${pts(r.normal)}" vector-effect="non-scaling-stroke"/>` : ''}<polyline class="ara" points="${pts(r.ara)}" vector-effect="non-scaling-stroke"/></svg>
+		<span class="mes-peu"><span>1</span><span>${r.normal ? `Puntejat, el normal de ${r.mesos} mesos` : ''}</span><span>${r.dies}</span></span></button>`;
 }
 
 // el que val la pena saber ara: una frase, la notícia que més importa i el que ve (calendari, o l'agenda de les notícies)
+// les seccions de cada pantalla: un títol i el que hi va, sense caixa
+const seccio = (titol, cos, nota = '', classe = '') => `<section class="sc ${classe}"><h2>${esc(titol)}${nota !== '' ? ` <small>${esc(nota)}</small>` : ''}</h2>${cos}</section>`;
+// una data amb el dia en gran
+const filaData = (data, text, hora = '') => `<li class="${data === avui() ? 'avui' : ''}"><span class="dates-dia"><b>${dia(data).getDate()}</b><small>${data === avui() ? 'avui' : DIES_CURTS[dia(data).getDay()].slice(0, 2)}</small></span><span class="dates-que">${esc(text)}${hora ? `<small>${esc(hora)}</small>` : ''}</span></li>`;
 const quanEs = (iso) => {
 	const d = iso.slice(0, 10);
 	const f = Math.round((dia(d).getTime() - dia(avui()).getTime()) / 864e5);
@@ -701,63 +648,84 @@ function avuiDeDebo() {
 	const e = estat.dades.edicio;
 	const noticia = [...meves()].sort(ordre)[0] ?? null;
 	const cal = estat.calendari?.disponible ? estat.calendari.esdeveniments : [];
-	const ara = new Date();
-	const passat = (x) => (x.tot_el_dia ? dia(x.fi.slice(0, 10)) <= dia(avui()) : new Date(x.fi) < ara);
-	let properes = cal.filter((x) => !passat(x)).slice(0, 6).map((x) => ({data: x.inici.slice(0, 10), quan: quanEs(x.inici), text: x.titol, hora: x.tot_el_dia ? '' : x.inici.slice(11, 16)}));
+	let properes = cal.filter((x) => !A.passat(x)).slice(0, 7).map((x) => ({data: x.inici.slice(0, 10) < avui() ? avui() : x.inici.slice(0, 10), text: x.titol, hora: x.tot_el_dia ? '' : x.inici.slice(11, 16)}));
 	const meus = properes.length > 0; // si no té res al calendari, les dates de les notícies
-	if (!meus) properes = e.agenda.filter((a) => a.data >= avui()).slice(0, 4).map((a) => ({data: a.data, quan: quanEs(a.data), text: a.text, hora: ''}));
+	if (!meus) properes = e.agenda.filter((a) => a.data >= avui()).slice(0, 4).map((a) => ({data: a.data, text: a.text, hora: ''}));
 	return {noticia, properes, meus};
 }
-const targetaNoticia = (t) => `<button type="button" class="m-wg m-wg-noticia" data-vista="noticies">
-	<span class="m-wg-cap">La notícia d’avui</span>
-	<span class="m-wg-cos"><span class="m-wg-text"><b>${esc(t.titol)}</b><small>${esc(t.frase)}</small></span>${t.imatge ? `<img src="${esc(t.imatge)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
+// què importa ara mateix (avui.js, el mateix que a l'ordinador), amb el que el mòbil sap
+function importa() {
+	const d = estat.diners;
+	const simbol = (c) => (c.simbol.toUpperCase().startsWith('BTC') ? 'btc' : c.simbol.toUpperCase().startsWith('ETH') ? 'eth' : c.simbol);
+	const r = estat.resum;
+	return A.queImporta({
+		calendari: estat.calendari,
+		despeses: r ? {falten: r.falten, mes_que_toca: r.mes_que_toca} : null,
+		coses: estat.cosesReshi,
+		edicio: {...estat.dades.edicio, targetes: meves().map((t) => ({...t, vista: estat.vistes.has(clau(t))}))},
+		mercat: estat.dades.mercat,
+		nit: r?.nit_pendents ? {pendents: Array(r.nit_pendents).fill(0)} : null,
+		tinc: [...(d?.inversions ?? []).map((i) => i.id), ...(d?.cripto ?? []).map(simbol)],
+	});
+}
+const VISTA_DE = {mercat: 'mercat', despeses: 'despeses', llista: 'llista', noticies: 'noticies'};
+const targetaNoticia = (t) => `<button type="button" class="portada" data-noticia-avui="${t.id}">
+	${foto(t, 'portada-foto')}
+	<span class="portada-text"><span class="peu">${estat.vistes.has(clau(t)) ? 'L’última notícia' : 'La notícia'}</span><h2>${esc(t.titol)}</h2><span class="portada-frase">${esc(t.frase)}</span></span>
 </button>`;
 
 function vistaAvui() {
-	const h = new Date().getHours();
-	const salutacio = h < 6 ? 'Bona nit' : h < 14 ? 'Bon dia' : h < 21 ? 'Bona tarda' : 'Bona nit';
-	if (!estat.personal)
-		return `<header class="cap"><span class="sobre">${esc(dataLlarga(avui()))}</span><h1>${salutacio}, Arnau</h1></header>
-	${formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners. El mòbil el recordarà.`)}`;
-	const a = dadesActivitat();
-	const {quan, passos} = passosRecents(a.dies);
-	const pantalla = totalPantalla(a.dies[avui()]?.pantalla ?? a.dies[ahir()]?.pantalla);
-	const frase = [AMB_ACTIVITAT && passos != null ? `${quan.toLowerCase()} has fet ${mil(passos)} passos` : '', AMB_PANTALLA && pantalla != null ? `${temps(pantalla)} de xarxes i jocs` : ''].filter(Boolean).join(' i ');
-	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
-	const n = noves();
+	const ara = A.ara();
+	const nom = A.dataLlarga(ara);
+	const saluda = `${A.salutacio(ara)}, Arnau`;
+	const {noticia, properes, meus} = avuiDeDebo();
 	const msci = estat.dades.mercat?.actius?.find((x) => x.id === 'msci');
+	const [primer, ...altres] = importa();
+	const deAvui = (estat.calendari?.esdeveniments ?? []).filter((e) => !e.tot_el_dia && e.inici.slice(0, 10) === avui()).map((e) => new Date(e.inici));
+	const vaA = (x) => VISTA_DE[x?.va?.[1]];
+	const detall = (x) => (x.diners && estat.amagat ? 'Xifra amagada' : x.detall);
+	const a = dadesActivitat();
+	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
 	const perComprar = dadesCoses().coses.filter((c) => c.estat !== 'comprada');
-	const { noticia, properes, meus } = avuiDeDebo();
-	return `<header class="cap"><span class="sobre">${esc(dataLlarga(avui()))}</span><h1>${salutacio}, Arnau</h1>${frase ? `<p>${esc(frase[0].toUpperCase() + frase.slice(1))}.</p>` : ''}</header>
-	${!AMB_ACTIVITAT ? '' : `<section class="activitat">${activitatGran(a)}${barresSetmana(a)}
+	const majuscula = (t) => t[0].toUpperCase() + t.slice(1);
+	return `${cap({
+		nom: `${saluda}. ${majuscula(nom)}`,
+		titol: primer ? primer.titol : A.fraseTranquilla(ara),
+		frase: primer ? detall(primer) : '',
+		boto: vaA(primer) ? `<button type="button" class="cel-boto" data-vista="${vaA(primer)}">Obrir ${icona('endavant', 15)}</button>` : '',
+		sota: liniaDia(deAvui),
+	})}
+	${estat.personal ? '' : formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners, el calendari i la llista. El mòbil el recordarà.`)}
+	${altres.length ? `<ul class="tambe">${altres.slice(0, 3).map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}<b>${esc(x.titol)}</b><small>${esc(detall(x))}</small>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${!AMB_ACTIVITAT || !estat.personal ? '' : `<section class="activitat">${activitatGran(a)}${barresSetmana(a)}
 		${AMB_GIMNAS ? `<p class="act-peu"><b>${gimnasos} de ${a.objectius.gimnas}</b> dies de gimnàs aquesta setmana</p>` : ''}
 		<button type="button" class="act-mes-boto" data-vista="activitat">Tota l’activitat ${icona('endavant', 16)}</button>
 	</section>`}
-	<div class="resum-fitxes">${fitxaMercat(msci)}</div>
-	${properes.length ? `<section class="m-wg m-agenda"><span class="m-wg-cap">${meus ? 'El que ve' : 'Dates de les notícies'}</span><ul class="m-queve">${properes.map((e) => `<li class="${e.quan === 'Avui' || e.quan === 'Demà' ? 'aviat' : ''}"><span class="m-quan">${esc(e.quan)}${e.hora ? ` · ${esc(e.hora)}` : ''}</span><span class="m-que">${esc(e.text)}</span></li>`).join('')}</ul></section>` : ''}
+	${dinersAvui(msci)}
 	${noticia ? targetaNoticia(noticia) : ''}
+	${mesAvui()}
+	${properes.length ? seccio(meus ? 'El que ve' : 'Dates de les notícies', `<ol class="dates">${properes.map((e) => filaData(e.data, e.text, e.hora)).join('')}</ol>`) : ''}
 	<div class="s-llista">
-		${fitxaDespeses()}
-		${filaAvui('llista', 'Per comprar', perComprar.slice(0, 3).map((c) => c.nom.split(/[(,]/)[0].trim()).join(', ') || 'Res per comprar', perComprar.length)}
+		${estat.personal ? filaAvui('llista', 'Per comprar', perComprar.slice(0, 3).map((c) => c.nom.split(/[(,]/)[0].trim()).join(', ') || 'Res per comprar', perComprar.length) : ''}
 		${filaAvui('vitrina', 'Vitrina', 'El que has fet')}
 	</div>
-	<section class="m-webs"><span class="m-wg-cap">Les teves webs</span>
-		<a href="https://arnausentiscort.github.io/llar/" target="_blank" rel="noopener">Llar<small>La llista, el menú i el calendari de casa</small>${icona('fletxa', 15)}</a>
-		<a href="https://arnausentiscort.github.io/real-tiesada/" target="_blank" rel="noopener">Real Tiesada<small>Estadístiques i anàlisi de l'equip</small>${icona('fletxa', 15)}</a>
-		<a href="https://arnausentiscort.github.io/boletus/" target="_blank" rel="noopener">Boletus<small>Quan anar a buscar bolets</small>${icona('fletxa', 15)}</a>
-	</section>
+	${seccio('Les teves webs', `<div class="s-llista webs">
+		<a class="s-fila" href="https://arnausentiscort.github.io/llar/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Llar</b><small>La llista, el menú i el calendari de casa</small></span>${icona('fletxa', 16)}</a>
+		<a class="s-fila" href="https://arnausentiscort.github.io/real-tiesada/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Real Tiesada</b><small>Estadístiques i anàlisi de l’equip</small></span>${icona('fletxa', 16)}</a>
+		<a class="s-fila" href="https://arnausentiscort.github.io/boletus/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Boletus</b><small>Quan anar a buscar bolets</small></span>${icona('fletxa', 16)}</a>
+	</div>`)}
 	${votsPerPassar()}`;
 }
 
 // Activitat sencera: avui, el gimnàs i la ratxa, la setmana de passos i de pantalla, i el mes en quadrets
 function vistaActivitat() {
-	const cap = `<header class="cap"><span class="sobre">Activitat</span><h1>La teva setmana</h1><p>${AMB_GIMNAS || AMB_PANTALLA ? 'Els passos arriben sols cada nit, el gimnàs amb un toc i el temps de pantalla de les xarxes i els jocs.' : 'Els passos arriben sols cada nit des de l’iPhone.'}</p></header>`;
-	if (!estat.personal) return `${cap}${formCodi('La teva activitat', 'Posa el codi per veure-la.')}`;
+	const dalt = `${cap({nom: `Activitat`, titol: `La teva setmana`, frase: `${AMB_GIMNAS || AMB_PANTALLA ? 'Els passos arriben sols cada nit, el gimnàs amb un toc i el temps de pantalla de les xarxes i els jocs.' : 'Els passos arriben sols cada nit des de l’iPhone.'}`})}`;
+	if (!estat.personal) return `${dalt}${formCodi('La teva activitat', 'Posa el codi per veure-la.')}`;
 	const a = dadesActivitat();
 	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
 	const ratxa = ratxaGimnas(a.dies, a.objectius.gimnas);
 	const connectat = arribat(a.dies, 'passos');
-	return `${cap}
+	return `${dalt}
 	${connectat ? '' : `<button type="button" class="ip-entrada" data-vista="iphone">${icona('mobil', 20)}<span><b>Connecta l’iPhone</b><small>Encara no ha arribat cap dia de passos. Aquí tens com fer-ho, pas a pas.</small></span>${icona('endavant', 16)}</button>`}
 	<section class="activitat">${activitatGran(a)}</section>
 	${AMB_GIMNAS ? `<div class="resum-fitxes xifres">
@@ -788,11 +756,11 @@ function pasIphone(n, titol, quan, fet, cos) {
 	</details>`;
 }
 function vistaIphone() {
-	const cap = `<header class="cap"><span class="sobre">Activitat</span><h1>Connecta l’iPhone</h1><p>${AMB_GIMNAS || AMB_PANTALLA ? 'Tres dreceres i els passos, el gimnàs i el temps de pantalla arriben sols.' : 'Una drecera i els passos arriben sols cada nit.'} Es fan un sol cop, a l’app Dreceres, en aquest ordre. Cada pas es marca sol quan funciona.</p></header>`;
-	if (!estat.personal) return `${cap}${formCodi('Connecta l’iPhone', 'Posa el codi per començar.')}`;
+	const dalt = `${cap({nom: `Activitat`, titol: `Connecta l’iPhone`, frase: `${AMB_GIMNAS || AMB_PANTALLA ? 'Tres dreceres i els passos, el gimnàs i el temps de pantalla arriben sols.' : 'Una drecera i els passos arriben sols cada nit.'} Es fan un sol cop, a l’app Dreceres, en aquest ordre. Cada pas es marca sol quan funciona.`})}`;
+	if (!estat.personal) return `${dalt}${formCodi('Connecta l’iPhone', 'Posa el codi per començar.')}`;
 	const {dies} = dadesActivitat();
 	const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-	return `${cap}
+	return `${dalt}
 	${pasIphone(
 		0,
 		'El codi, també al Safari',
@@ -865,7 +833,7 @@ function vistaIphone() {
 // --- La llista de coses: el que ha de comprar, per mirar-ho (la mateixa que a Reshi). Es fa sola amb la llista de compra de
 // cada projecte (el seu COMPRAS.md) i la seva (dades/LLISTA.md); aquí no s'edita. Cada cosa porta la icona del que és i,
 // si té enllaç, tota la fila l'obre.
-const preuEur = (x) => `${x.toLocaleString('ca-ES', {minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2})} €`;
+const preuEur = (x) => `${x.toLocaleString('ca-ES', {minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2})} €`;
 const botiga = (url) => {
 	try {
 		return new URL(url).hostname.replace(/^www\./, '').split('.').slice(-2, -1)[0];
@@ -879,12 +847,16 @@ function dadesCoses() {
 }
 // el color del grup de cada cosa: el del seu projecte, o el de "Per a mi" i "Regals" (els mateixos que a Reshi)
 const colorCosa = (c) => colorDe(c.projecte ?? (c.regal ? 'regals' : 'meu'));
+// la botiga d'una cosa: la que diu la llista; si hi ha una adreça, el nom de la web
+const onEs = (c) => {
+	const on = /^https?:/.test(c.on ?? '') ? botiga(c.on) : c.on || (c.enllac ? botiga(c.enllac) : '');
+	return on ? on[0].toUpperCase() + on.slice(1) : '';
+};
 function filaCosa(c, ambProjecte) {
-	const on = c.on || (c.enllac ? botiga(c.enllac) : '');
+	const on = onEs(c);
 	const cos = `<span class="ll-icona-cosa ${c.estat === 'comprada' ? 'feta' : ''}">${icona(`c-${c.icona ?? 'paquet'}`, 20)}${c.estat === 'comprada' ? `<i class="ll-fet">${icona('fet', 10)}</i>` : ''}</span>
 		<span class="ll-text"><b>${esc(c.nom)}</b><small>${[
-			c.quantitat && c.quantitat !== '1' ? `<span>${esc(c.quantitat)}</span>` : '',
-			on ? `<span class="ll-on">${esc(on)}</span>` : '',
+			on || (c.quantitat && c.quantitat !== '1') ? `<span class="ll-on">${esc([on, c.quantitat !== '1' ? c.quantitat : ''].filter(Boolean).join(', '))}</span>` : '',
 			c.regal ? `<span class="ll-xip regal">${icona('regal', 11)} Regal</span>` : '',
 			ambProjecte && c.projecte_nom ? `<span class="ll-xip">${esc(c.projecte_nom)}</span>` : '',
 		].join('')}</small></span>
@@ -894,39 +866,44 @@ function filaCosa(c, ambProjecte) {
 	}</li>`;
 }
 function vistaLlista() {
-	const cap = `<header class="cap"><span class="sobre">Llista</span><h1>Per comprar</h1><p>Es fa sola amb la llista de compra de cada projecte i la teva. Toca una cosa per anar a la botiga, o per llegir-la sencera si no té enllaç.</p></header>`;
-	if (!estat.personal) return `${cap}${formCodi('La teva llista', 'Posa el codi per veure-la.')}`;
+	if (!estat.personal) return `${cap({nom: 'Llista', titol: 'Per comprar', frase: 'El que falta de cada projecte, els regals i el que és per a tu.'})}${formCodi('La teva llista', 'Posa el codi per veure-la.')}`;
 	const {coses, projectes} = dadesCoses();
 	const f = estat.filtreLlista;
 	const dins = f === 'meu' ? coses.filter((c) => !c.projecte && !c.regal) : f === 'regals' ? coses.filter((c) => c.regal) : f !== 'tot' ? coses.filter((c) => c.projecte === f) : coses;
 	const vull = dins.filter((c) => c.estat !== 'comprada');
 	const comprades = dins.filter((c) => c.estat === 'comprada');
 	const regals = coses.filter((c) => c.regal && c.estat !== 'comprada');
-	const suma = (l) => l.reduce((t, c) => t + (c.preu_ara ?? c.preu ?? 0), 0);
+	const preuDe = (c) => c.preu_ara ?? c.preu ?? 0;
+	const suma = (l) => l.reduce((t, c) => t + preuDe(c), 0);
+	const rodo = (x) => eur(Math.round(x));
 	const filtres = [
 		['tot', 'Tot', coses.filter((c) => c.estat !== 'comprada').length],
 		['meu', 'Per a mi', coses.filter((c) => !c.projecte && !c.regal && c.estat !== 'comprada').length],
 		['regals', 'Regals', regals.length],
 		...projectes.map((p) => [p.id, p.titol, coses.filter((c) => c.projecte === p.id && c.estat !== 'comprada').length]),
-	];
-	// per grups: a "Tot", per projecte; filtrant un projecte, per les seccions de la seva llista (Fase 1, Fase 2...)
+	].filter(([id, , n]) => n || id === 'tot' || id === f);
+	// per botiga (què hi puc comprar ara que hi sóc) o per grups: a "Tot", per projecte; dins d'un projecte, les seccions de la seva llista
 	const grups = new Map();
 	for (const c of vull) {
-		const k = f === 'tot' ? c.projecte_nom ?? (c.regal ? 'Regals' : 'Per a mi') : c.grup ?? '';
+		const k = estat.perBotiga ? onEs(c).split(/[(,;]/)[0].trim().replace(/\.(es|com)$/, '') || 'Sense botiga' : f === 'tot' ? c.projecte_nom ?? (c.regal ? 'Regals' : 'Per a mi') : c.grup ?? '';
 		grups.set(k, [...(grups.get(k) ?? []), c]);
 	}
-	return `${cap}
-	<nav class="filtres" aria-label="Filtres de la llista">${filtres.map(([id, nom, n]) => `<button type="button" data-filtre-llista="${esc(id)}" aria-pressed="${f === id}" style="--c:${id === 'tot' ? 'var(--or)' : colorDe(id)}">${id === 'tot' ? '' : '<i class="ll-punt"></i>'}${esc(nom)} <small>${n}</small></button>`).join('')}</nav>
+	const ordenats = [...grups.entries()];
+	if (estat.perBotiga) ordenats.sort((a, b) => (a[0] === 'Sense botiga') - (b[0] === 'Sense botiga') || b[1].length - a[1].length);
+	const perPreu = vull.filter((c) => preuDe(c) > 0).sort((a, b) => preuDe(b) - preuDe(a));
+	const nomCurt = (c) => c.nom.split(/[(,]/)[0].trim();
+	const senseP = vull.filter((c) => !preuDe(c)).length;
+	return `${cap({
+		nom: 'Llista',
+		titol: !vull.length ? 'No et falta res' : `${vull.length === 1 ? 'Una cosa' : `${vull.length} coses`}${suma(vull) ? `, ${rodo(suma(vull))}` : ''}`,
+		frase: [suma(comprades) ? `Ja n’hi has gastat ${rodo(suma(comprades))}` : '', senseP ? `${senseP === 1 ? 'una encara no té' : `${senseP} encara no tenen`} preu` : ''].filter(Boolean).join('. ').replace(/\. ./, (x) => x.toUpperCase()),
+		perfil: perPreu.length > 1 ? {tipus: 'barres', que: 'El preu de cada cosa, de més a menys', punts: perPreu.map((c, i) => ({v: preuDe(c), valor: preuEur(preuDe(c)), nota: nomCurt(c).length > 24 ? `${nomCurt(c).slice(0, 23).trim()}…` : nomCurt(c), triat: i === 0}))} : null,
+	})}
+	<div class="tria"><nav class="filtres" aria-label="Filtres de la llista">${filtres.map(([id, nom, n]) => `<button type="button" data-filtre-llista="${esc(id)}" aria-pressed="${f === id}">${esc(nom)} <small>${n}</small></button>`).join('')}</nav>
+	${vull.length ? `<div class="s-seg" role="group" aria-label="Com s’agrupa"><button type="button" data-per-botiga="0" class="${estat.perBotiga ? '' : 'triat'}" aria-pressed="${!estat.perBotiga}">${f === 'tot' ? 'Per projecte' : 'Per grups'}</button><button type="button" data-per-botiga="1" class="${estat.perBotiga ? 'triat' : ''}" aria-pressed="${estat.perBotiga}">Per botiga</button></div>` : ''}</div>
+	${vull.length ? ordenats.map(([nom, l]) => `<section class="sc ll-grup">${nom ? `<h2>${esc(nom)} <small>${l.length === 1 ? '1 cosa' : `${l.length} coses`}${suma(l) ? `, ${rodo(suma(l))}` : ''}</small></h2>` : ''}<ul class="ll-llista">${l.map((c) => filaCosa(c, estat.perBotiga)).join('')}</ul></section>`).join('') : '<p class="buit">Res per comprar aquí.</p>'}
 	${regals.length ? `<button type="button" class="act-mes-boto" data-carta>${icona('regal', 16)} Carta de regals (${regals.length})</button>` : ''}
-	<p class="ll-xifres"><span><b>${vull.length}</b> per comprar${suma(vull) ? ` · ${preuEur(suma(vull))}` : ''}</span><span>Gastat: <b>${preuEur(suma(comprades))}</b></span></p>
-	${
-		vull.length
-			? [...grups.entries()]
-					.map(([nom, l]) => `<section class="ll-grup" style="--c:${colorCosa(l[0])}">${nom ? `<h2 class="ll-grup-nom"><i class="ll-punt"></i>${esc(nom)} <small class="ll-grup-n">${l.length}</small><small>${preuEur(suma(l))}</small></h2>` : ''}<ul class="ll-llista">${l.map((c) => filaCosa(c, false)).join('')}</ul></section>`)
-					.join('')
-			: '<p class="buit">Res per comprar aquí.</p>'
-	}
-	${comprades.length ? `<details class="ll-comprades"><summary>${icona('fet', 13)} ${comprades.length} ${comprades.length === 1 ? 'comprada' : 'comprades'}</summary><ul class="ll-llista">${comprades.map((c) => filaCosa(c, true)).join('')}</ul></details>` : ''}`;
+	${comprades.length ? `<details class="ll-comprades"><summary>${icona('fet', 16)} ${comprades.length} ${comprades.length === 1 ? 'comprada' : 'comprades'}</summary><ul class="ll-llista">${comprades.map((c) => filaCosa(c, true)).join('')}</ul></details>` : ''}`;
 }
 // la carta de regals: un full net, sense res de l'app, per fer-ne una captura
 function vistaCarta() {
@@ -940,32 +917,43 @@ function vistaCarta() {
 }
 // les despeses en una pestanya pròpia (s'hi va des de la fitxa de l'Avui): el mateix bloc que al Mercat
 function vistaDespeses() {
-	const cap = `<header class="cap"><span class="sobre">Despeses</span><h1>On van els diners</h1><p>Dels extractes de Trade Republic i CaixaBank que importes a Reshi un cop al mes.</p></header>`;
-	if (!estat.personal) return `${cap}${formCodi('Els teus diners', 'Posa el codi per veure’ls.')}`;
-	const bloc = despesesMeves();
-	if (!bloc) return `${cap}<p class="buit">Encara no hi ha extractes importats.</p>`;
-	return `${cap}${bloc}${compartitResum()}`;
+	const buida = {nom: 'Despeses', titol: 'On van els diners', frase: 'Dels extractes de Trade Republic i CaixaBank que importes a Reshi.'};
+	if (!estat.personal) return `${cap(buida)}${formCodi('Els teus diners', 'Posa el codi per veure’ls.')}`;
+	if (!estat.despeses?.meus || !Object.keys(estat.despeses.meus).length) return `${cap(buida)}<p class="buit">Encara no hi ha extractes importats.</p>`;
+	const d = estat.despeses.meus;
+	const mes = mesDespeses();
+	const x = d[mes];
+	const queda = x.ingressos - x.despesa;
+	const nom = (m) => A.MESOS[Number(m.slice(5, 7)) - 1];
+	const al = /^[aeiou]/.test(nom(mes)) ? `A l’${nom(mes)}` : `Al ${nom(mes)}`;
+	const esAra = mes === avui().slice(0, 7);
+	const altres = Object.keys(d).filter((m) => m !== mes && !d[m].incomplet && m < avui().slice(0, 7));
+	const mitjana = altres.length ? altres.reduce((t, m) => t + d[m].despesa, 0) / altres.length : null;
+	const dif = mitjana != null ? x.despesa - mitjana : null;
+	const amagat = estat.amagat;
+	const mesos = Object.keys(d).sort().slice(-12);
+	return `${cap({
+		nom: 'Despeses',
+		titol: amagat ? `${al}, xifres amagades` : esAra ? `De moment, ${eur(x.despesa)} ${al.toLowerCase()}` : queda >= 0 ? `${al} vas guardar ${eur(queda)}` : `${al} te’n van faltar ${eur(-queda)}`,
+		frase: amagat ? 'L’ull de dalt les torna a ensenyar.' : dif != null ? `${esAra ? 'Has gastat' : 'Vas gastar'} ${eur(x.despesa)}, ${eur(Math.abs(dif))} ${dif > 0 ? 'més' : 'menys'} que la mitjana dels altres mesos.` : `Hi va entrar ${eur(x.ingressos)}.`,
+		perfil: {tipus: 'barres', que: 'El que has gastat cada mes', punts: mesos.map((m) => ({v: d[m].despesa, valor: amagat ? '•••' : eur(d[m].despesa), nota: `${nom(m)}${d[m].incomplet ? ', incomplet' : ''}`, triat: m === mes, dades: `data-mes-despeses="${m}"`})), eix: mesos.map((m, i) => ({x: (i + 0.5) / mesos.length, text: nom(m).slice(0, mesos.length > 8 ? 1 : 3)}))},
+	})}${despesesMeves()}${compartitResum()}`;
 }
 // el compte compartit amb la Núria, per sobre: què s'hi ha gastat el mes, qui hi ha posat què i en què se n'ha anat
 function compartitResum() {
-	const c = estat.despeses?.compartit;
-	const mes = mesDespeses();
-	const x = c?.[mes];
+	const x = estat.despeses?.compartit?.[mesDespeses()];
 	if (!x) return '';
+	const e = (v) => (estat.amagat ? '•••' : eur(v));
 	const cats = Object.entries(x.categories).sort((p, q) => q[1] - p[1]);
 	const max = Math.max(...cats.map(([, v]) => Math.abs(v)), 1);
 	const posat = Object.values(x.aportacions ?? {}).reduce((t, v) => t + v, 0);
-	return `<section class="m-bloc">
-		<h2 class="m-titol">Compte compartit <small>amb la Núria · ${NOMS_MESOS[Number(mes.slice(5, 7)) - 1].toLowerCase()}</small></h2>
-		<div class="m-cartera-xifres">
-			<div><span>S’hi ha gastat</span><b>${eur(x.despesa)}</b><small>la teva meitat, ${eur(x.despesa / 2)}</small></div>
-			${Object.entries(x.aportacions ?? {})
-				.map(([qui, v]) => `<div><span>Hi ha posat ${esc(qui === 'Arnau' ? 'tu' : qui === 'Nuria' ? 'la Núria' : qui)}</span><b class="puja">${eur(v)}</b></div>`)
-				.join('')}
-			${posat ? `<div><span>Queda del mes</span><b class="${posat - x.despesa >= 0 ? 'puja' : 'baixa'}">${eur(posat - x.despesa)}</b><small>el que heu posat menys el gastat</small></div>` : ''}
-		</div>
-		<ul class="ds-cats">${cats.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ds-barra"><i style="width:${(Math.abs(v) / max) * 100}%"></i></span><b>${eur(v)}</b></li>`).join('')}</ul>
-	</section>`;
+	const files = [
+		['S’hi ha gastat', e(x.despesa), `la teva meitat, ${e(x.despesa / 2)}`],
+		...Object.entries(x.aportacions ?? {}).map(([qui, v]) => [`Hi ha posat ${qui === 'Arnau' ? 'tu' : qui === 'Nuria' ? 'la Núria' : qui}`.replace('Hi ha posat tu', 'Hi has posat'), e(v), '']),
+		...(posat ? [['Queda del mes', e(posat - x.despesa), 'el que heu posat menys el gastat']] : []),
+	];
+	return seccio('Compte compartit', `<ul class="parelles">${files.map(([a, b, c]) => `<li><span>${esc(a)}${c ? `<small>${esc(c)}</small>` : ''}</span><b>${b}</b></li>`).join('')}</ul>
+		<ul class="ds-cats">${cats.map(([k, v]) => `<li><span>${esc(k)}</span><b>${e(v)}</b><span class="ds-barra"><i style="width:${(Math.abs(v) / max) * 100}%"></i></span></li>`).join('')}</ul>`, 'amb la Núria');
 }
 
 // el formulari per enviar una nota a Reshi (una idea, un tema que vol seguir, una compra...): només amb el codi posat
@@ -984,21 +972,21 @@ function votsPerPassar(ambEnllac = true) {
 }
 // totes les idees: les que encara són al mòbil (per enviar) i les que ja té Reshi
 function vistaIdees() {
-	const cap = `<header class="cap"><span class="sobre">Idees</span><h1>Les teves idees</h1><p>Apunta-les aquí: no cal connexió ni el Claude. Arriben soles a Reshi i a la safata del vault.</p></header>`;
-	if (!estat.personal) return `${cap}${formCodi('Les teves idees', 'Posa el codi per apuntar-ne i veure-les.')}`;
+	const dalt = `${cap({nom: `Idees`, titol: `Les teves idees`, frase: `Apunta-les aquí: no cal connexió ni el Claude. Arriben soles a Reshi i a la safata del vault.`})}`;
+	if (!estat.personal) return `${dalt}${formCodi('Les teves idees', 'Posa el codi per apuntar-ne i veure-les.')}`;
 	const ja = new Set((estat.idees ?? []).map((i) => i.id));
 	const totes = [...estat.notes.filter((n) => !ja.has(n.id)).map((n) => ({...n, pendent: true})), ...(estat.idees ?? [])];
-	return `${cap}${votsPerPassar(false)}
+	return `${dalt}${votsPerPassar(false)}
 	<ul class="idees-llista">${totes
 		.map((i) => `<li class="${i.pendent ? 'pendent' : ''}"><small>${i.pendent ? `${icona('mobil', 12)} ${enviats[`n:${i.id}`] ? 'Enviada: Reshi la recollirà' : 'Encara al mòbil (sense connexió)'}` : `${icona(i.origen === 'mòbil' ? 'mobil' : 'tauler', 12)} ${esc(i.quan)}`}</small><p>${esc(i.text)}</p></li>`)
 		.join('') || '<p class="buit">Encara no n’has apuntat cap.</p>'}</ul>`;
 }
 
 // --- Mercat: com està la setmana, per què, la cartera de prova de Reshi i què pot passar (el mateix que a Reshi) ---
-const eur = (x) => `${Math.round(x).toLocaleString('ca-ES')} €`;
+const eur = (x) => `${Math.round(x).toLocaleString('ca-ES')} €`;
 const pct = (x) => {
 	const r = Math.round(x * 10) / 10; // si no s'ha mogut, "0 %", no "−0 %"
-	return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString('ca-ES', {maximumFractionDigits: 1})} %`;
+	return `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r).toLocaleString('ca-ES', {maximumFractionDigits: 1})} %`;
 };
 const preu = (a) =>
 	a.id === 'eurusd'
@@ -1057,21 +1045,22 @@ const filaNoticia = (t) => `<button type="button" class="m-noticia" data-noticia
 	</button>`;
 
 // on són els diners: una barra repartida i la llegenda amb els euros (el mateix que a Reshi)
+const TO = [1, 0.55, 0.32, 0.2]; // els mateixos grisos que a l'Avui
 function repartiment(parts) {
 	const total = parts.reduce((t, x) => t + x.valor, 0);
 	const pc = (v) => Math.round((v / total) * 100);
 	return `<div class="m-rep">
 		<h3 class="etiqueta">On són els diners</h3>
-		<div class="m-rep-barra" role="img" aria-label="${parts.map((x) => `${esc(x.nom)} ${pc(x.valor)} %`).join(', ')}">${parts.map((x) => `<i style="flex-grow:${x.valor};background:${x.color}" title="${esc(x.nom)}: ${eur(x.valor)}"></i>`).join('')}</div>
-		<ul class="m-rep-llegenda">${parts.map((x) => `<li><i style="background:${x.color}"></i><span>${esc(x.nom)}</span><b>${pc(x.valor)} %</b><small>${eur(x.valor)}</small></li>`).join('')}</ul>
+		<div class="m-rep-barra" role="img" aria-label="${parts.map((x) => `${esc(x.nom)} ${pc(x.valor)} %`).join(', ')}">${parts.map((x, i) => `<i style="flex-grow:${x.valor};opacity:${TO[i] ?? 0.14}" title="${esc(x.nom)}: ${eur(x.valor)}"></i>`).join('')}</div>
+		<ul class="m-rep-llegenda">${parts.map((x, i) => `<li><i style="opacity:${TO[i] ?? 0.14}"></i><span>${esc(x.nom)}</span><b>${pc(x.valor)} %</b><small>${eur(x.valor)}</small></li>`).join('')}</ul>
 	</div>`;
 }
 
 // dins del MSCI World: el mapa de rectangles (mida = pes al fons, color = la setmana), qui l'ha mogut, sectors i països
 function dinsMsci(d, setmanaFons) {
 	if (!d) return '';
-	const W = 760;
-	const H = 400;
+	const W = 380;
+	const H = 360;
 	const rects = squarify(d.top.map((e) => ({...e, valor: e.pes})), 0, 0, W, H);
 	const ord = [...d.top].filter((e) => e.aporta != null).sort((a, b) => a.aporta - b.aporta);
 	const max = Math.max(...ord.map((e) => Math.abs(e.aporta)), 0.01);
@@ -1087,8 +1076,8 @@ function dinsMsci(d, setmanaFons) {
 						(r) => `<g><title>${esc(r.nom)}: ${r.pes.toLocaleString('ca-ES')} % del fons · aquesta setmana ${r.setmana != null ? pct(r.setmana) : '—'}</title>
 					<rect x="${r.x + 1}" y="${r.y + 1}" width="${Math.max(0, r.w - 2)}" height="${Math.max(0, r.h - 2)}" rx="8" fill="${colorVariacio(r.setmana)}"/>
 					${
-						r.w > 80 && r.h > 50
-							? `<text x="${r.x + 10}" y="${r.y + 26}" class="m-mapa-nom">${esc(r.nom)}</text><text x="${r.x + 10}" y="${r.y + 50}" class="m-mapa-pct">${r.setmana != null ? pct(r.setmana) : ''}</text>${r.h > 90 ? `<text x="${r.x + 10}" y="${r.y + r.h - 12}" class="m-mapa-pes">${r.pes.toLocaleString('ca-ES')} % del fons</text>` : ''}`
+						r.w > 58 && r.h > 44
+							? `<text x="${r.x + 9}" y="${r.y + 21}" class="m-mapa-nom">${esc(r.nom.split(" (")[0])}</text><text x="${r.x + 9}" y="${r.y + 38}" class="m-mapa-pct">${r.setmana != null ? pct(r.setmana) : ''}</text>${r.h > 90 && r.w > 90 ? `<text x="${r.x + 9}" y="${r.y + r.h - 10}" class="m-mapa-pes">${r.pes.toLocaleString('ca-ES')} % del fons</text>` : ''}`
 							: ''
 					}</g>`,
 					)
@@ -1109,10 +1098,6 @@ function dinsMsci(d, setmanaFons) {
 	</section>`;
 }
 
-const botoAmagar = () =>
-	estat.diners
-		? `<button type="button" class="m-boto-amagar" data-amagar-diners aria-pressed="${estat.amagat}" title="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${icona(estat.amagat ? 'ull-tancat' : 'ull', 14)} ${estat.amagat ? 'Mostra' : 'Amaga'}</button>`
-		: '';
 
 function posicioMeva(id) {
 	const meus = estat.diners;
@@ -1138,8 +1123,8 @@ function posicioMeva(id) {
 }
 
 // una moneda (el Bitcoin): totes les compres juntes, el preu de mitjana, a quin preu no perdria res i cada compra amb on és
-const preuEurM = (n) => `${Math.round(n).toLocaleString('ca-ES')} €`;
-const pctFiM = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('ca-ES', {maximumFractionDigits: 1})} %`;
+const preuEurM = (n) => `${Math.round(n).toLocaleString('ca-ES')} €`;
+const pctFiM = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('ca-ES', {maximumFractionDigits: 1})} %`;
 function monedaMeva(m, compres) {
 	const unitat = esc(m.simbol.split('-')[0]);
 	const falta = m.preu_zero && m.preu_ara ? (m.preu_zero / m.preu_ara - 1) * 100 : null;
@@ -1185,7 +1170,7 @@ function dinersMeus() {
 	const guany = invertitInversions - aportatInversions - (d.inversions ?? []).reduce((t, i) => t + i.saveback, 0) + criptos.reduce((t, c) => t + c.guany, 0);
 	const inversionsActives = d.inversions.filter((i) => i.valor > 0);
 	return `<section class="m-bloc">
-		<h2 class="m-titol m-meus-cap">Els meus diners <small>el que tens de debò a ${esc(d.compte.nom)}</small>${botoAmagar()}</h2>
+		<h2 class="m-titol m-meus-cap">Els meus diners <small>el que tens de debò a ${esc(d.compte.nom)}</small></h2>
 		<div class="m-cartera m-dues m-meus">
 			<div class="m-col">
 				<div class="m-cartera-xifres">
@@ -1193,12 +1178,12 @@ function dinersMeus() {
 					<div><span>Al compte</span><b>${amagat ? '•••• €' : xifraFina(d.compte.saldo_ara)}</b><small>al ${d.compte.interes.toLocaleString('ca-ES')} %${amagat ? '' : `: uns ${eur(d.compte.interessos_any)} l’any nets`}</small></div>
 					<div><span>Invertit</span><b>${amagat ? '•••• €' : xifraFina(invertit)}</b><small class="${amagat || !aportat ? '' : guany >= 0 ? 'puja' : 'baixa'}">${amagat ? 'xifres amagades' : aportat ? `${signeFi(guany)} sobre el que hi has posat` : 'encara no ha començat'}</small></div>
 				</div>
-				${!amagat && invertit > 0 ? repartiment([...inversionsActives.map((i, k) => ({nom: i.nom, valor: i.valor, color: COLORS_PARTS[k % COLORS_PARTS.length]})), ...(d.monedes ?? criptos).filter((c) => c.valor > 0).map((c, k) => ({nom: c.nom, valor: c.valor, color: COLORS_PARTS[(inversionsActives.length + k) % COLORS_PARTS.length]})), {nom: 'Al compte', valor: d.compte.saldo_ara, color: COLOR_RESERVA}]) : ''}
+				${!amagat && invertit > 0 ? repartiment([...inversionsActives.map((i, k) => ({nom: i.nom, valor: i.valor})), ...(d.monedes ?? criptos).filter((c) => c.valor > 0).map((c, k) => ({nom: c.nom, valor: c.valor})), {nom: 'Al compte', valor: d.compte.saldo_ara}]) : ''}
 				<p class="m-costos">El saldo és el del ${dataBarra(d.compte.data)}, menys el que en treuen el pla i el Bitcoin comprat allà, i més els interessos (ja sense el 19 % d’Hisenda). La nòmina que hi entra no la sé: dis-m’ho i el poso al dia.</p>
 			</div>
 			${
 				amagat
-					? `<p class="m-peu">Xifres amagades. Toca «Mostra» a dalt per veure el detall de cada posició.</p>`
+					? `<p class="m-peu">Xifres amagades. Toca l’ull de dalt per veure el detall de cada posició.</p>`
 					: `<ul class="m-posicions">${d.inversions
 							.map((i) => {
 								const guanyI = i.valor - i.aportat - i.saveback;
@@ -1322,7 +1307,7 @@ function simuladorVenda() {
 	if (estat.simPreu === null) estat.simPreu = preuDefecteSim(actiu);
 	const costos = d.costos ?? {ordre: 1, spread_cripto: 0.0166, impost: 0.19};
 	const escenaris = escenarisPer(actiu);
-	const fmtPreu = (v) => `${v.toLocaleString('ca-ES', {maximumFractionDigits: v >= 1000 ? 0 : 2})} €`;
+	const fmtPreu = (v) => `${v.toLocaleString('ca-ES', {maximumFractionDigits: v >= 1000 ? 0 : 2})} €`;
 	const amagat = estat.amagat;
 	return `<section class="m-bloc">
 		<h2 class="m-titol">Si ho vengués a… <small>el que treuries net en mà segons el preu</small></h2>
@@ -1377,29 +1362,17 @@ function mesDespeses() {
 function despesesMeves() {
 	const d = estat.despeses;
 	if (!d?.meus) return '';
-	const mesos = Object.keys(d.meus).sort().reverse();
-	const sencers = mesos.filter((m) => !d.meus[m].incomplet && m < avui().slice(0, 7));
 	const mes = mesDespeses();
 	const x = d.meus[mes];
+	const e = (v) => (estat.amagat ? '•••' : eur(v));
 	const cats = Object.entries(x.categories).sort((a, b) => b[1] - a[1]);
 	const max = Math.max(...cats.map(([, v]) => Math.abs(v)), 1);
-	const abans = sencers.filter((m) => m < mes);
-	const mitjana = abans.length ? abans.reduce((t, m) => t + d.meus[m].despesa, 0) / abans.length : null;
 	const comp = d.compartit?.[mes];
-	const nomMes = (m) => NOMS_MESOS[Number(m.slice(5, 7)) - 1];
-	return `<section class="m-bloc">
-		<h2 class="m-titol">On van els teus diners <small>dels extractes de Trade Republic i CaixaBank</small></h2>
-		<nav class="filtres" aria-label="Mes">${mesos.map((m) => `<button type="button" data-mes-despeses="${m}" aria-pressed="${m === mes}">${nomMes(m)}${d.meus[m].incomplet ? ' *' : ''}</button>`).join('')}</nav>
-		<div class="m-cartera-xifres">
-			<div><span>Ha entrat</span><b class="puja">${eur(x.ingressos)}</b><small>nòmina, interessos i el que t’envien</small></div>
-			<div><span>T’has gastat</span><b>${eur(x.despesa)}</b><small>${mitjana != null ? `${x.despesa > mitjana ? 'més' : 'menys'} que la mitjana (${eur(mitjana)})` : 'sense traspassos entre comptes'}</small></div>
-			<div><span>Has estalviat</span><b class="${x.ingressos - x.despesa >= 0 ? 'puja' : 'baixa'}">${eur(x.ingressos - x.despesa)}</b><small>${mes === avui().slice(0, 7) ? 'el mes encara no s’ha acabat' : x.incomplet ? 'falta algun extracte d’aquest mes' : ''}</small></div>
-		</div>
-		<ul class="ds-cats">${cats
-			.map(([c, v]) => `<li><span>${esc(c)}</span><span class="ds-barra"><i style="width:${(Math.abs(v) / max) * 100}%;${v < 0 ? 'opacity:.4' : ''}"></i></span><b>${v < 0 ? '+' : ''}${eur(Math.abs(v))}</b></li>`)
-			.join('')}</ul>
-		${comp ? `<p class="m-peu">Al compte compartit amb la Núria s’hi ha gastat ${eur(comp.despesa)} aquest mes.</p>` : ''}
-	</section>`;
+	return `<div class="tres"><div><span>Ha entrat</span><b>${e(x.ingressos)}</b></div><div><span>Ha sortit</span><b>${e(x.despesa)}</b></div><div><span>Ha quedat</span><b class="${x.ingressos - x.despesa >= 0 ? 'puja' : 'baixa'}">${e(x.ingressos - x.despesa)}</b></div></div>
+	${x.incomplet ? '<p class="m-peu">Falta algun extracte d’aquest mes.</p>' : ''}
+	${seccio('On se n’han anat', `<ul class="ds-cats">${cats
+		.map(([c, v]) => `<li><span>${esc(c)}</span><b>${v < 0 ? '+' : ''}${e(Math.abs(v))}</b><span class="ds-barra"><i style="width:${(Math.abs(v) / max) * 100}%;${v < 0 ? 'opacity:.4' : ''}"></i></span></li>`)
+		.join('')}</ul>${comp ? `<p class="m-peu">Al compte compartit amb la Núria s’hi ha gastat ${e(comp.despesa)} aquest mes.</p>` : ''}`)}`;
 }
 const signeDiners = (x) => `${(Math.abs(x) < 0.005 ? 0 : x) >= 0 ? '+' : '−'}${eur(Math.abs(x))}`;
 
@@ -1435,7 +1408,7 @@ function laLlibreta() {
 	return `<details class="m-llibreta">
 		<summary><span class="m-llibreta-marcador">${mirats ? `${l.encerts}/${mirats}` : '—'}</span>
 			<span><b>Llibreta d’encerts</b><small>${mirats ? `${Math.round((l.encerts / mirats) * 100)} % d’encerts (a cara o creu, un 50 %)` : 'Encara no se n’ha pogut mirar cap'}${primera ? ` · ${l.pendents} per mirar, la primera el ${dataBarra(primera.mira)}` : ''}</small></span>
-			<i class="m-llibreta-fletxa">⌄</i></summary>
+			${icona('endavant', 18)}</summary>
 		<ul class="m-llibreta-llista">${l.fets
 			.map(
 				(x) => `<li class="${x.estat}"><b class="m-llibreta-estat">${ESTAT_LLIBRETA[x.estat]}</b>
@@ -1447,6 +1420,11 @@ function laLlibreta() {
 	</details>`;
 }
 
+// el diari d'una cartera: les dues últimes entrades; la resta, plegada
+const diari = (xs) => {
+	const files = [...xs].reverse().map((x) => `<li><b>${dataBarra(x.data)}</b> ${esc(x.text)}</li>`);
+	return `<ol class="m-moviments">${files.slice(0, 2).join('')}</ol>${files.length > 2 ? `<details class="m-diari"><summary>${files.length - 2} entrades més</summary><ol class="m-moviments">${files.slice(2).join('')}</ol></details>` : ''}`;
+};
 function vistaMercat() {
 	const m = estat.dades.mercat;
 	const s = estat.dades.setmana;
@@ -1479,7 +1457,7 @@ function vistaMercat() {
 				})
 				.join('')}</div></section>`
 		: '';
-	const comEsta = `${moviments}<div class="m-preus-cap"><h2 class="s-titol">Preus</h2>${botoAmagar()}</div><div class="m-actius grans">${GRAFICS.flatMap((id) => m.actius.filter((a) => a.id === id))
+	const comEsta = `${moviments}<h2 class="s-titol">Preus</h2><div class="m-actius grans">${GRAFICS.flatMap((id) => m.actius.filter((a) => a.id === id))
 		.map((a) => {
 			const pos = posicioMeva(a.id);
 			const xifraPrincipal = pos
@@ -1519,8 +1497,8 @@ function vistaMercat() {
 		${queEtToca()}
 		<div class="m-causes-grans">${causes
 			.map(
-				({x, i, n}) => `<button type="button" class="m-causa ${n?.imatge ? 'amb-foto' : ''} ${n && estat.vistes.has(clau(n)) ? 'vista' : ''}" ${n ? `data-noticia-mercat="${n.id}"` : 'disabled'}>
-			${n?.imatge ? `<img src="${esc(n.imatge)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+				({x, i, n}) => `<button type="button" class="m-causa ${fotoDe(n) ? 'amb-foto' : ''} ${n && estat.vistes.has(clau(n)) ? 'vista' : ''}" ${n ? `data-noticia-mercat="${n.id}"` : 'disabled'}>
+			${fotoDe(n) ? `<img src="${esc(fotoDe(n))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
 			<span class="m-causa-cos"><span class="m-num">${i + 1}</span><h3>${esc(x.titol)}</h3>
 			${n?.xifra ? `<span class="m-causa-xifra"><b>${esc(n.xifra.valor)}</b><small>${esc(n.xifra.que)}</small></span>` : ''}
 			<p>${esc(x.text)}</p>
@@ -1549,8 +1527,8 @@ function vistaMercat() {
 				}
 			</div>
 			${repartiment([
-				...c.posicions.filter((x) => x.estat === 'oberta').map((x, i) => ({nom: x.nom, valor: x.valor, color: COLORS_PARTS[i % COLORS_PARTS.length]})),
-				{nom: 'Reserva', valor: c.liquiditat.valor, color: COLOR_RESERVA},
+				...c.posicions.filter((x) => x.estat === 'oberta').map((x, i) => ({nom: x.nom, valor: x.valor})),
+				{nom: 'Reserva', valor: c.liquiditat.valor},
 			])}
 			</div>
 			<ul class="m-posicions">${c.posicions
@@ -1564,10 +1542,7 @@ function vistaMercat() {
 			</ul>
 			<p class="m-costos">${esc(c.costos.explica)}</p>
 			<h3 class="etiqueta">Què he fet</h3>
-			<ol class="m-moviments">${[...c.moviments]
-				.reverse()
-				.map((x) => `<li><b>${dataBarra(x.data)}</b> ${esc(x.text)}</li>`)
-				.join('')}</ol>
+			${diari(c.moviments)}
 		</div>
 	</section>`
 		: '';
@@ -1584,8 +1559,8 @@ function vistaMercat() {
 				<div><span>Encerts</span><b>${ap.tancades ? `${ap.encerts} de ${ap.tancades}` : '—'}</b><small>${ap.tancades ? 'apostes tancades que han sortit bé' : 'encara no se n’ha tancat cap'}</small></div>
 			</div>
 			${repartiment([
-				...ap.apostes.filter((x) => x.estat === 'oberta').map((x, i) => ({nom: x.nom, valor: x.valor ?? x.import, color: COLORS_PARTS[i % COLORS_PARTS.length]})),
-				{nom: 'Reserva', valor: ap.reserva, color: COLOR_RESERVA},
+				...ap.apostes.filter((x) => x.estat === 'oberta').map((x, i) => ({nom: x.nom, valor: x.valor ?? x.import})),
+				{nom: 'Reserva', valor: ap.reserva},
 			])}
 			<ul class="m-apostes-llista">${ap.apostes
 				.filter((x) => x.estat === 'oberta')
@@ -1611,10 +1586,7 @@ function vistaMercat() {
 					: ''
 			}
 			<h3 class="etiqueta">Què he fet</h3>
-			<ol class="m-moviments">${[...ap.historial]
-				.reverse()
-				.map((x) => `<li><b>${dataBarra(x.data)}</b> ${esc(x.text)}</li>`)
-				.join('')}</ol>
+			${diari(ap.historial)}
 		</div>
 	</section>`
 		: '';
@@ -1663,7 +1635,7 @@ function vistaMercat() {
 		${(g.inversors ?? [])
 			.map((i) => `<div class="m-grans-inv"><b>${esc(i.nom)}</b><small>${esc(i.fons)}</small><ul>${i.moviments
 				.slice(0, 4)
-				.map((m) => `<li><span class="${m.estat === 'NEW' || m.estat === 'ADDED' ? 'puja' : 'baixa'}">${EST[m.estat] ?? ''}</span><b>${esc(m.ticker ?? m.empresa)}</b><small>${m.pes ? `${m.pes} %` : ''}</small></li>`)
+				.map((m) => `<li><span class="${m.estat === 'NEW' || m.estat === 'ADDED' ? 'puja' : 'baixa'}">${EST[m.estat] ?? ''}</span><b>${esc(m.ticker ?? m.empresa)}</b><small>${m.pes ? `${m.pes} %` : ''}</small></li>`)
 				.join('')}</ul></div>`)
 			.join('')}
 		${cong.length ? `<h3 class="m-grans-sub">Els congressistes dels EUA</h3><ul class="m-grans-cong">${cong
@@ -1677,41 +1649,42 @@ function vistaMercat() {
 	</section>`
 		: '';
 
-	return `<header class="cap">
-		<span class="sobre">Mercat${s?.data ? ` · setmana del ${dataBarra(s.data)}` : ''}</span>
-		<h1>Com està el mercat</h1>
-	</header>
-	${comEsta}${dinersMeus()}${simuladorVenda()}${despesesMeves()}${perQue}${laLlibreta()}${dinsMsci(estat.dades.msci, m.actius.find((x) => x.id === 'msci')?.canvis.setmana)}${cartera}${apostes}${futur}${grans}
+	const parts = {
+		setmana: `${comEsta}${perQue}`,
+		diners: `${dinersMeus()}${simuladorVenda()}`,
+		futur: futur || '<p class="buit">Aquesta setmana no hi ha cap data apuntada.</p>',
+		dins: `${laLlibreta()}${dinsMsci(estat.dades.msci, m.actius.find((x) => x.id === 'msci')?.canvis.setmana)}${cartera}${apostes}${grans}`,
+	};
+	const noms = [['setmana', 'La setmana'], ['diners', 'Diners'], ['futur', 'Què ve'], ['dins', 'A fons']];
+	const part = parts[estat.vistaMercat] ? estat.vistaMercat : 'setmana';
+	const a = m.actius.find((x) => x.id === 'msci');
+	const canvi = a?.canvis.setmana ?? 0;
+	return `${cap({
+		nom: 'Mercat',
+		titol: !a ? 'Com està el mercat' : Math.abs(canvi) < 0.3 ? 'La borsa està quieta' : `La borsa ${canvi > 0 ? 'puja' : 'baixa'} un ${Math.abs(canvi).toLocaleString('ca-ES', {maximumFractionDigits: 1})}\u00a0% aquesta\u00a0setmana`,
+		frase: a ? `MSCI World, ${preu(a)}. En un mes, ${pct(a.canvis.mes)}.` : '',
+		perfil: a?.serie?.length > 2 ? {tipus: 'linia', que: 'El MSCI World, l’últim mes', punts: a.serie.map((v, i) => ({v, valor: preu({...a, preu: v}), nota: a.dates?.[i] ? dataCurta(a.dates[i]) : '', triat: i === a.serie.length - 1})), eix: a.dates?.length ? [0, 0.5, 1].map((x) => ({x, text: dataCurta(a.dates[Math.round(x * (a.dates.length - 1))])})) : null} : null,
+	})}
+	<div class="s-seg quatre" role="group" aria-label="Parts del Mercat">${noms.map(([id, nom]) => `<button type="button" data-part="${id}" class="${part === id ? 'triat' : ''}" aria-pressed="${part === id}">${nom}</button>`).join('')}</div>
+	${parts[part]}
 	<p class="m-peu">L’anàlisi es posa al dia cada dia feiner. Reshi analitza i explica: no és un assessor financer.</p>`;
 }
 
 function vistaVitrina() {
 	const v = estat.dades.vitrina;
 	return `
-	<header class="cap">
-		<span class="sobre">Vitrina</span>
-		<h1>El que he fet</h1>
-		<p>Els projectes dels quals estic orgullós: apps per a la colla, per a la família i els treballs de la carrera.</p>
-	</header>
+	${cap({nom: `Vitrina`, titol: `El que he fet`, frase: `Els projectes dels quals estic orgullós: apps per a la colla, per a la família i els treballs de la carrera.`})}
 	${estat.projectes ? '' : formCodi('Què has fet a cada projecte', 'Posa el codi per entrar a cada projecte: què has fet, les decisions i el que falta.')}
-	<div class="vitrina">${v
-		.map(
-			(p) => {
-				// el que té web obre la web directament; la nota del projecte (amb el codi) queda en un botó petit
-				const cos = `<span class="medalla">${icona(p.icona, 30)}</span>
-			<h2>${esc(p.titol)}</h2>
-			<p>${esc(p.resum)}</p>`;
-				return p.web
-					? `<article class="trofeu">
-		<a class="trofeu-obrir" href="${esc(p.web)}" target="_blank" rel="noopener" aria-label="Obrir la web de ${esc(p.titol)}">${cos}<span class="trofeu-web">Obrir la web ${icona('fletxa', 14)}</span></a>
-		${estat.projectes?.[p.id] ? `<button type="button" class="trofeu-nota" data-projecte="${p.id}">Què he fet</button>` : ''}
-	</article>`
-					: `<article class="trofeu">
-		<button type="button" class="trofeu-obrir" data-projecte="${p.id}" ${estat.projectes?.[p.id] ? '' : 'disabled'} aria-label="Obrir ${esc(p.titol)}">${cos}</button>
-	</article>`;
-			},
-		)
-		.join('')}</div>`;
+	<ul class="vitrina">${v
+		.map((p) => {
+			const nota = !!estat.projectes?.[p.id];
+			// el que té web l'obre directament; la nota del projecte (amb el codi) queda en un botó a sota
+			const cos = `<span class="medalla">${icona(p.icona, 24)}</span><span><b>${esc(p.titol)}</b><small>${esc(p.resum)}</small></span>`;
+			return p.web
+				? `<li><a class="trofeu" href="${esc(p.web)}" target="_blank" rel="noopener" aria-label="Obrir la web de ${esc(p.titol)}">${cos}${icona('fletxa', 16)}</a>${nota ? `<button type="button" class="trofeu-nota" data-projecte="${p.id}">Què hi has fet</button>` : ''}</li>`
+				: `<li><button type="button" class="trofeu" data-projecte="${p.id}" ${nota ? '' : 'disabled'} aria-label="Obrir ${esc(p.titol)}">${cos}${nota ? icona('endavant', 16) : ''}</button></li>`;
+		})
+		.join('')}</ul>`;
 }
 
 // --- la fitxa d'un projecte: el mateix que la pàgina de projecte de Reshi, llegit de la nota del brain ---
@@ -1831,6 +1804,24 @@ function vistaLector() {
 </div>`;
 }
 
+// els botons de dalt a la dreta: amagar els diners (si n'hi ha) i el mode clar o fosc
+const cap = (x) =>
+	capcalera({
+		...x,
+		marca: `${estat.diners || estat.despeses ? `<button type="button" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${icona(estat.amagat ? 'ull-tancat' : 'ull', 20)}</button>` : ''}<button type="button" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${icona(modeClar() ? 'lluna' : 'sol', 20)}</button>`,
+	});
+// canviar de pantalla: a dalt de tot i amb l'entrada animada (només aquí: en tocar un botó de dins, la pàgina no torna a entrar)
+function anar(vista, part) {
+	estat.vista = vista;
+	if (part) estat.vistaMercat = part;
+	refreshLlegides();
+	const app = document.getElementById('app');
+	app.classList.add('entra');
+	pintar();
+	window.scrollTo(0, 0);
+	setTimeout(() => app.classList.remove('entra'), 900);
+}
+
 function pintar() {
 	const app = document.getElementById('app');
 	if (!AMB_ACTIVITAT && (estat.vista === 'activitat' || estat.vista === 'iphone')) estat.vista = 'avui';
@@ -1840,24 +1831,21 @@ function pintar() {
 		return;
 	}
 	if (!estat.dades) {
-		app.innerHTML = `<main class="pantalla"><p class="buit">Carregant…</p></main>`;
+		app.innerHTML = `<main class="pantalla"><p class="buit carregant">Carregant…</p></main>`;
 		return;
 	}
+	const TECLES = [['avui', 'espurna', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Mercat'], ['despeses', 'cartera', 'Despeses']];
+	const n = noves();
 	app.innerHTML = `
-	<div class="marca"><img src="icona-192.png" alt=""><b>RESHI</b><button type="button" class="mode" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${icona(modeClar() ? 'lluna' : 'sol', 16)}</button>${estat.personal ? `<span class="obert" title="La part personal està oberta">${icona('obert', 13)}</span>` : ''}</div>
-	<main class="pantalla">${avisDesat()}${{avui: vistaAvui, activitat: vistaActivitat, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina, iphone: vistaIphone}[estat.vista]()}</main>
-	<nav class="pestanyes" aria-label="Seccions">
-		<button type="button" data-vista="avui" aria-pressed="${estat.vista === 'avui'}">${icona('espurna', 20)}<span>Avui</span></button>
-		${AMB_ACTIVITAT ? `<button type="button" data-vista="activitat" aria-pressed="${estat.vista === 'activitat'}">${icona('peus', 20)}<span>Activitat</span></button>` : ''}
-		<button type="button" data-vista="llista" aria-pressed="${estat.vista === 'llista'}">${icona('llista', 20)}<span>Llista</span></button>
-		<button type="button" data-vista="noticies" aria-pressed="${estat.vista === 'noticies'}">${icona('noticies', 20)}<span>Notícies</span>${estat.dades && noves() ? `<i class="pastilla">${noves()}</i>` : ''}</button>
-		<button type="button" data-vista="mercat" aria-pressed="${estat.vista === 'mercat'}">${icona('mercat', 20)}<span>Mercat</span></button>
-	</nav>
+	<main class="pantalla v-${estat.vista}">${{avui: vistaAvui, activitat: vistaActivitat, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina, iphone: vistaIphone}[estat.vista]()}</main>
+	${avisDesat()}
+	<nav class="pestanyes" aria-label="Seccions">${TECLES.map(([id, dibuix, nom]) => `<button type="button" data-vista="${id}" ${estat.vista === id ? 'aria-current="page"' : ''}>${icona(dibuix, 22)}<span>${nom}</span>${id === 'noticies' && n ? `<i class="pastilla" aria-label="${n} per llegir">${n}</i>` : ''}</button>`).join('')}</nav>
 	${estat.lector !== null ? vistaLector() : ''}
 	${estat.carta ? vistaCarta() : ''}
 	${estat.projecte && estat.projectes?.[estat.projecte] ? vistaProjecte() : ''}`;
+	pintarElCel();
+	document.querySelector('.filtres [aria-pressed="true"]')?.scrollIntoView({inline: 'center', block: 'nearest'});
 	document.body.classList.toggle('llegint', estat.lector !== null || !!estat.projecte);
-	if (estat.vista === 'mercat') posarSalts();
 	if (estat.lector !== null) {
 		const pistes = document.getElementById('pistes');
 		pistes.scrollLeft = estat.lector * pistes.clientWidth;
@@ -1871,22 +1859,6 @@ function pintar() {
 		});
 	}
 }
-
-// el Mercat és molt llarg: una filera de botons a dalt (que es queda enganxada) per saltar a cada bloc
-const titolsMercat = () => [...document.querySelectorAll('main.pantalla .m-titol, main.pantalla .s-titol')];
-const nomTitol = (h) => (h.querySelector('.m-plegable-nom') ?? h).firstChild?.textContent.trim() ?? '';
-function posarSalts() {
-	const cap = document.querySelector('main.pantalla > .cap');
-	const titols = titolsMercat();
-	if (!cap || titols.length < 3) return;
-	cap.insertAdjacentHTML('afterend', `<nav class="filtres m-salts" aria-label="Blocs del Mercat">${titols.map((h, i) => `<button type="button" data-salt="${i}">${esc(nomTitol(h))}</button>`).join('')}</nav>`);
-}
-document.addEventListener('click', (ev) => {
-	const b = ev.target.closest('[data-salt]');
-	if (!b) return;
-	const h = titolsMercat()[Number(b.dataset.salt)];
-	h?.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-});
 
 function obrirLector(i) {
 	estat.lector = i;
@@ -1927,8 +1899,32 @@ document.addEventListener('click', (ev) => {
 		if (res && actiu) res.innerHTML = htmlResultatSim(actiu, estat.simPreu, estat.diners?.costos);
 		return;
 	}
-	const b = ev.target.closest('button, [role="button"][data-vista]');
+	const b = ev.target.closest('button');
 	if (!b) return;
+	if (b.hasAttribute('data-intro')) {
+		b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+		return;
+	}
+	if (b.dataset.perBotiga) {
+		estat.perBotiga = b.dataset.perBotiga === '1';
+		guardat.posar('reshi-per-botiga', estat.perBotiga);
+		pintar();
+		return;
+	}
+	if (b.dataset.part && !b.dataset.vista) {
+		estat.vistaMercat = b.dataset.part;
+		const y = scrollY;
+		pintar();
+		// si ja havia baixat, la part nova comença sota els botons
+		const top = document.querySelector('.s-seg.quatre').offsetTop - 12;
+		window.scrollTo(0, Math.min(y, top));
+		return;
+	}
+	if (b.dataset.noticiaAvui) {
+		estat.lectorIds = [...meves()].sort(ordre).map((t) => t.id);
+		obrirLector(Math.max(0, estat.lectorIds.indexOf(b.dataset.noticiaAvui)));
+		return;
+	}
 	if (b.dataset.simActiu) {
 		estat.simActiu = b.dataset.simActiu;
 		const actiu = actiusSimulables(estat.diners).find((x) => x.id === estat.simActiu);
@@ -1937,10 +1933,7 @@ document.addEventListener('click', (ev) => {
 		return;
 	}
 	if (b.dataset.vista) {
-		estat.vista = b.dataset.vista;
-		refreshLlegides();
-		pintar();
-		window.scrollTo(0, 0);
+		anar(b.dataset.vista, b.dataset.part);
 	} else if (b.dataset.copiar !== undefined) {
 		// el que s'ha d'escriure a les dreceres, al porta-retalls (i si no es pot, seleccionat per copiar-lo a mà)
 		const aMa = () => getSelection().selectAllChildren(b.querySelector('code'));
@@ -2001,7 +1994,7 @@ document.addEventListener('click', (ev) => {
 		obrirLector(Number(b.dataset.obrir));
 	} else if (b.dataset.pas) {
 		const pistes = document.getElementById('pistes');
-		pistes.scrollBy({left: Number(b.dataset.pas) * pistes.clientWidth, behavior: 'smooth'});
+		pistes.scrollBy({left: Number(b.dataset.pas) * pistes.clientWidth, behavior: quiet() ? 'auto' : 'smooth'});
 	} else if (b.hasAttribute('data-tancar')) {
 		history.back();
 	} else if (b.dataset.vot) {
@@ -2045,20 +2038,6 @@ document.addEventListener('submit', async (ev) => {
 	pintar();
 });
 
-// la llum que segueix el ratolí per sobre de les targetes (a l'ordinador): només es diu on és el ratolí; el dibuix és a estil.css
-const TARGETES = '.m-actiu, .m-termo, .m-cartera-xifres > div, .m-resum, .m-futur > li, .m-cartera, .m-mapa, .m-qui, .m-dos-barres, .portada, .m-causes > li';
-document.addEventListener(
-	'pointermove',
-	(ev) => {
-		const el = ev.target.closest?.(TARGETES);
-		if (!el) return;
-		const r = el.getBoundingClientRect();
-		el.style.setProperty('--x', `${ev.clientX - r.left}px`);
-		el.style.setProperty('--y', `${ev.clientY - r.top}px`);
-	},
-	{passive: true},
-);
-
 document.addEventListener('input', (ev) => {
 	if (ev.target.id !== 'sim-preu') return;
 	const net = ev.target.value.replace(/[^\d.,]/g, '');
@@ -2071,19 +2050,16 @@ document.addEventListener('input', (ev) => {
 });
 
 document.addEventListener('keydown', (ev) => {
-	if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-vista]')) {
-		ev.preventDefault();
-		estat.vista = ev.target.dataset.vista;
-		refreshLlegides();
-		pintar();
-		window.scrollTo(0, 0);
-		return;
+	if (ev.key === 'Escape' && (estat.projecte || estat.carta)) {
+		if (estat.projecte) return history.back();
+		estat.carta = false;
+		return pintar();
 	}
 	if (estat.lector === null) return;
 	const pistes = document.getElementById('pistes');
 	if (ev.key === 'Escape') history.back();
-	if (ev.key === 'ArrowRight') pistes.scrollBy({left: pistes.clientWidth, behavior: 'smooth'});
-	if (ev.key === 'ArrowLeft') pistes.scrollBy({left: -pistes.clientWidth, behavior: 'smooth'});
+	if (ev.key === 'ArrowRight') pistes.scrollBy({left: pistes.clientWidth, behavior: quiet() ? 'auto' : 'smooth'});
+	if (ev.key === 'ArrowLeft') pistes.scrollBy({left: -pistes.clientWidth, behavior: quiet() ? 'auto' : 'smooth'});
 });
 
 async function arrencar() {

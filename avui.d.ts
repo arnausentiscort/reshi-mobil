@@ -1,0 +1,17 @@
+import type {Calendari, Carrecs, Coses, Despeses, Edicio, EsdevenimentCalendari, Instagram, Mercat, TornNit} from '../interficie/src/api';
+export type Cosa = {id: string; pes: number; titol: string; detall: string; va: string[] | null; quan?: Date; diners?: boolean};
+export const DIES: string[];
+export const DIES_CURTS: string[];
+export const MESOS: string[];
+export function ara(): Date;
+export function iso(d: Date): string;
+export function diesEntre(a: string, b: string): number;
+export function deMes(m: number): string;
+export function dataLlarga(d: Date): string;
+export function salutacio(d: Date): string;
+export function quanEs(s: string, d?: Date): string;
+export function hhmm(d: Date): string;
+export function falta(quan: Date, d?: Date): string;
+export function passat(e: EsdevenimentCalendari, d?: Date): boolean;
+export function fraseTranquilla(d?: Date): string;
+export function queImporta(x: {calendari?: Calendari | null; despeses?: Pick<Despeses, 'falten' | 'mes_que_toca'> | null; carrecs?: Carrecs | null; coses?: Coses | null; edicio?: Edicio | null; mercat?: Mercat | null; nit?: TornNit | null; tinc?: string[]; instagram?: Instagram | null; d?: Date}): Cosa[];
