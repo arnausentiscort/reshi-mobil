@@ -1168,7 +1168,7 @@ function dinersMeus() {
 	const invertit = invertitInversions + criptos.reduce((t, c) => t + c.valor, 0);
 	const aportat = aportatInversions + criptos.reduce((t, c) => t + c.import, 0);
 	const guany = invertitInversions - aportatInversions - (d.inversions ?? []).reduce((t, i) => t + i.saveback, 0) + criptos.reduce((t, c) => t + c.guany, 0);
-	const inversionsActives = d.inversions.filter((i) => i.valor > 0);
+	const inversionsActives = (d.inversions ?? []).filter((i) => i.valor > 0);
 	return `<section class="m-bloc">
 		<h2 class="m-titol m-meus-cap">Els meus diners <small>el que tens de debò a ${esc(d.compte.nom)}</small></h2>
 		<div class="m-cartera m-dues m-meus">
@@ -1184,7 +1184,7 @@ function dinersMeus() {
 			${
 				amagat
 					? `<p class="m-peu">Xifres amagades. Toca l’ull de dalt per veure el detall de cada posició.</p>`
-					: `<ul class="m-posicions">${d.inversions
+					: `<ul class="m-posicions">${(d.inversions ?? [])
 							.map((i) => {
 								const guanyI = i.valor - i.aportat - i.saveback;
 								return `<li><header><b>${esc(i.nom)}</b>${i.compres.length ? `<span>${xifraFina(i.aportat)} → <strong>${xifraFina(i.valor)}</strong></span><em class="${guanyI >= 0 ? 'puja' : 'baixa'}">${signeFi(guanyI)}</em>` : `<em class="m-proxima">Pròxima: ${dataBarra(i.proxima)}</em>`}</header>
@@ -1386,7 +1386,7 @@ function queEtToca() {
 	const grups = perActiu(estat.dades.edicio.targetes);
 	if (!grups.length) return '';
 	const d = estat.diners;
-	const te = new Set(d ? ['compte', ...(d.inversions.length ? ['msci'] : [])] : []);
+	const te = new Set(d ? ['compte', ...(d.inversions?.length ? ['msci'] : [])] : []);
 	return `<div class="m-que-toca" role="group" aria-label="Què li toca a cada cosa">${grups
 		.map((g) => {
 			const sentit = g.bo > g.dolent ? 'bo' : g.dolent > g.bo ? 'dolent' : 'depen';
