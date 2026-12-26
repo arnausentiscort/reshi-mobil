@@ -1,8 +1,9 @@
-// Les peces de "l'horitzó" al mòbil: la capçalera amb el cel de debò (cel.js), el perfil de les dades que fa d'horitzó i la línia
-// del dia de l'Avui. El llenç del cel viu fora de #app (index.html) perquè no es torni a crear cada cop que es pinta la pàgina.
+// Les peces comunes del mòbil: la capçalera (la resposta de cada pantalla en gran), el perfil de les seves dades i la línia del dia
+// de l'Avui, que en arrossegar-la mou la llum del fons (llum.js).
 import {ara, hhmm, iso} from './avui.js';
-import {astres, colorsCss, pintarCel} from './cel.js';
+import {astres} from './cel.js';
 import {ICONES} from './icones.js';
+import {posarLlum} from './llum.js';
 
 // (i el número i la seva unitat, sempre a la mateixa línia)
 export const esc = (t) => String(t ?? '').replace(/(\d) (?=[%€$](?!\w))/g, '$1\u00a0').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -75,19 +76,20 @@ export const capcalera = ({nom, titol, frase, perfil: p, marca = '', sota = '', 
 	</header>`;
 };
 
-// --- la línia del dia: es pot arrossegar per veure el cel d'una altra hora ---
+// --- la línia del dia: es pot arrossegar per veure la llum d'una altra hora ---
 const part = (d) => (d.getHours() + d.getMinutes() / 60) / 24;
 let mirat = null;
 export const liniaDia = (coses) => {
 	const d = ara();
 	const {surt, pon} = astres(d);
 	const pos = (q) => `left:${(part(q) * 100).toFixed(2)}%`;
-	return `<div class="dia" data-dia role="slider" tabindex="0" aria-label="L’hora del cel" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${d.getHours() * 60 + d.getMinutes()}" aria-valuetext="${hhmm(d)}">
+	return `<div class="dia-placa"><div class="dia" data-dia role="slider" tabindex="0" aria-label="L’hora del dia" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${d.getHours() * 60 + d.getMinutes()}" aria-valuetext="${hhmm(d)}">
 		${Array.from({length: 25}, (_, h) => `<i class="${h % 6 ? '' : 'gran'}" style="left:${(h / 24) * 100}%"></i>`).join('')}
+		${surt && pon ? `<u style="left:${(part(surt) * 100).toFixed(2)}%;right:${(100 - part(pon) * 100).toFixed(2)}%"></u>` : ''}
 		${surt ? `<small style="${pos(surt)}">Surt ${hhmm(surt)}</small>` : ''}${pon ? `<small style="${pos(pon)}">Es pon ${hhmm(pon)}</small>` : ''}
 		${coses.map((q) => `<em class="${q < d ? 'feta' : ''}" style="${pos(q)}"></em>`).join('')}
 		<span class="dia-ara" style="${pos(d)}"><b>${hhmm(d)}</b></span>
-	</div>`;
+	</div></div>`;
 };
 const posarHora = (q) => {
 	mirat = q;
@@ -100,7 +102,7 @@ const posarHora = (q) => {
 	a.firstChild.textContent = hhmm(d);
 	el.setAttribute('aria-valuenow', String(d.getHours() * 60 + d.getMinutes()));
 	el.setAttribute('aria-valuetext', hhmm(d));
-	pintarElCel();
+	posarLaLlum();
 };
 const horaDe = (ev, el) => {
 	const r = el.getBoundingClientRect();
@@ -130,42 +132,12 @@ document.addEventListener('keydown', (ev) => {
 	if (iso(q) === iso(ara())) posarHora(q);
 });
 
-// --- el cel ---
-const observador = new ResizeObserver(() => pintarElCel());
-let observat = null;
-export function pintarElCel() {
-	const cel = document.getElementById('cel');
-	const cap = document.querySelector('.cel-cap');
-	cel.hidden = !cap;
-	if (!cap) return;
-	if (observat !== cap) {
-		observador.disconnect();
-		observador.observe(cap);
-		observat = cap;
-	}
-	const pf = cap.querySelector('.pf');
-	const H = pf ? pf.offsetTop + pf.offsetHeight : cap.offsetHeight; // les etiquetes de sota l'horitzó ja són pàgina
-	if (cel.offsetHeight !== H) cel.style.height = `${H}px`;
-	const d = mirat ?? ara();
-	const clar = document.documentElement.dataset.mode === 'clar';
-	const fons = getComputedStyle(document.documentElement).getPropertyValue('--fons').trim();
-	const linia = cap.querySelector('.dia');
-	// el lloc del text: les estrelles no li passen per sota
-	const t = cap.querySelector('.cel-text');
-	const dreta = Math.max(...[...t.children].map((e) => {
-		const r = document.createRange();
-		r.selectNodeContents(e);
-		return r.getBoundingClientRect().right;
-	}));
-	const evita = {x: t.offsetLeft, y: t.offsetTop, w: dreta - t.getBoundingClientRect().left, h: t.offsetHeight};
-	const llegir = cap.querySelector('.pf-llegir[data-costat="esquerra"]');
-	if (llegir) evita.h = llegir.getBoundingClientRect().bottom - t.getBoundingClientRect().top;
-	const [a, b] = cel.querySelectorAll('canvas');
-	pintarCel(a, b, {data: d, horitzo: linia ? linia.offsetTop / H : 1, marge: 22, exposicio: clar ? 1 : 0.62, fonsPagina: fons, evita, llunaX: llegir ? cap.offsetWidth * 0.82 : 40});
-	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colorsCss(astres(d).sol.alt, clar ? 1 : 0.62).dalt);
+// --- la llum del fons ---
+export function posarLaLlum() {
+	const color = posarLlum(mirat ?? ara(), document.documentElement.dataset.mode === 'clar');
+	if (!mirat) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 setInterval(() => {
 	if (document.hidden || agafat || mirat) return;
-	const el = document.querySelector('[data-dia]');
-	el ? posarHora(null) : pintarElCel();
+	document.querySelector('[data-dia]') ? posarHora(null) : posarLaLlum();
 }, 60000);

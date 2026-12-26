@@ -3,9 +3,7 @@
    (interficie/src/horitzo.css): el cel de debò a dalt, l'horitzó sempre mesura alguna cosa, res de caixes (línies fines i
    aire), el daurat només per al que és "ara" o per a l'acció, i una sola lletra.
    ===================================================================================================== */
-@font-face { font-family: 'Mona Sans'; font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; src: url(mona-sans.woff2) format('woff2'); }
 :root {
-	--lletra: 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 	--mono: var(--lletra);
 	--costat: max(20px, env(safe-area-inset-left, 0px));
 	--costat-d: max(20px, env(safe-area-inset-right, 0px));

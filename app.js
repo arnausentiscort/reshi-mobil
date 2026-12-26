@@ -6,7 +6,8 @@
 import * as A from './avui.js';
 import {colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
 import {cosHtml, cosNoticia, resalta, fotoDe} from './noticia.js';
-import {capcalera, esc, icona, liniaDia, pintarElCel, quiet} from './pantalla.js';
+import {capcalera, esc, icona, liniaDia, posarLaLlum, quiet} from './pantalla.js';
+import {iconaPlena} from './ples.js';
 
 const TEMES = {
 	espai: {nom: 'Espai', icona: 'coet'},
@@ -568,8 +569,8 @@ function mesQuadrets({dies, objectius, partits}) {
 }
 
 // una fila de la llista curta de l'Avui: què és, una línia de detall i la xifra
-const filaAvui = (vista, titol, detall, valor) =>
-	`<button type="button" class="s-fila" data-vista="${vista}"><span class="s-fila-text"><b>${esc(titol)}</b><small>${esc(detall)}</small></span>${valor != null ? `<span class="s-fila-valor">${esc(valor)}</span>` : ''}${icona('endavant', 15)}</button>`;
+const filaAvui = (vista, titol, detall, valor, dibuix) =>
+	`<button type="button" class="s-fila" data-vista="${vista}">${iconaPlena(dibuix)}<span class="s-fila-text"><b>${esc(titol)}</b><small>${esc(detall)}</small></span>${valor != null ? `<span class="s-fila-valor">${esc(valor)}</span>` : ''}${icona('endavant', 15)}</button>`;
 
 // el que té invertit de debò (amb el codi posat): quant val ara i quant hi guanya o hi perd
 const xifraFina = (x) => `${x.toLocaleString('ca-ES', Math.abs(x) < 10000 ? {minimumFractionDigits: 2, maximumFractionDigits: 2} : {maximumFractionDigits: 0})} €`;
@@ -620,7 +621,7 @@ function mesAvui() {
 	const r = estat.resum?.ritme;
 	if (!r) {
 		const mes = mesDespeses();
-		return `<div class="s-llista">${filaAvui('despeses', `Despeses ${A.deMes(Number(mes.slice(5)) - 1)}`, 'Per categories, i el que has guardat', estat.amagat ? '•••' : eur(m[mes].despesa))}</div>`;
+		return `<div class="s-llista">${filaAvui('despeses', `Despeses ${A.deMes(Number(mes.slice(5)) - 1)}`, 'Per categories, i el que has guardat', estat.amagat ? '•••' : eur(m[mes].despesa), 'cartera')}</div>`;
 	}
 	const gastat = r.ara.at(-1) ?? 0;
 	const dif = r.normal ? gastat - r.normal[Math.min(r.ara.length, r.normal.length) - 1] : null;
@@ -668,6 +669,7 @@ function importa() {
 		tinc: [...(d?.inversions ?? []).map((i) => i.id), ...(d?.cripto ?? []).map(simbol)],
 	});
 }
+const DIBUIX_DE = {mercat: 'mercat', despeses: 'cartera', llista: 'llista', noticies: 'noticies', 'torn-nit': 'lluna'};
 const VISTA_DE = {mercat: 'mercat', despeses: 'despeses', llista: 'llista', noticies: 'noticies'};
 const targetaNoticia = (t) => `<button type="button" class="portada" data-noticia-avui="${t.id}">
 	${foto(t, 'portada-foto')}
@@ -696,7 +698,7 @@ function vistaAvui() {
 		sota: liniaDia(deAvui),
 	})}
 	${estat.personal ? '' : formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners, el calendari i la llista. El mòbil el recordarà.`)}
-	${altres.length ? `<ul class="tambe">${altres.slice(0, 3).map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}<b>${esc(x.titol)}</b><small>${esc(detall(x))}</small>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${altres.length ? `<ul class="tambe">${altres.slice(0, 3).map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
 	${!AMB_ACTIVITAT || !estat.personal ? '' : `<section class="activitat">${activitatGran(a)}${barresSetmana(a)}
 		${AMB_GIMNAS ? `<p class="act-peu"><b>${gimnasos} de ${a.objectius.gimnas}</b> dies de gimnàs aquesta setmana</p>` : ''}
 		<button type="button" class="act-mes-boto" data-vista="activitat">Tota l’activitat ${icona('endavant', 16)}</button>
@@ -706,13 +708,13 @@ function vistaAvui() {
 	${mesAvui()}
 	${properes.length ? seccio(meus ? 'El que ve' : 'Dates de les notícies', `<ol class="dates">${properes.map((e) => filaData(e.data, e.text, e.hora)).join('')}</ol>`) : ''}
 	<div class="s-llista">
-		${estat.personal ? filaAvui('llista', 'Per comprar', perComprar.slice(0, 3).map((c) => c.nom.split(/[(,]/)[0].trim()).join(', ') || 'Res per comprar', perComprar.length) : ''}
-		${filaAvui('vitrina', 'Vitrina', 'El que has fet')}
+		${estat.personal ? filaAvui('llista', 'Per comprar', perComprar.slice(0, 3).map((c) => c.nom.split(/[(,]/)[0].trim()).join(', ') || 'Res per comprar', perComprar.length, 'llista') : ''}
+		${filaAvui('vitrina', 'Vitrina', 'El que has fet', null, 'copa')}
 	</div>
 	${seccio('Les teves webs', `<div class="s-llista webs">
-		<a class="s-fila" href="https://arnausentiscort.github.io/llar/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Llar</b><small>La llista, el menú i el calendari de casa</small></span>${icona('fletxa', 16)}</a>
-		<a class="s-fila" href="https://arnausentiscort.github.io/real-tiesada/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Real Tiesada</b><small>Estadístiques i anàlisi de l’equip</small></span>${icona('fletxa', 16)}</a>
-		<a class="s-fila" href="https://arnausentiscort.github.io/boletus/" target="_blank" rel="noopener"><span class="s-fila-text"><b>Boletus</b><small>Quan anar a buscar bolets</small></span>${icona('fletxa', 16)}</a>
+		<a class="s-fila" href="https://arnausentiscort.github.io/llar/" target="_blank" rel="noopener">${iconaPlena('casa')}<span class="s-fila-text"><b>Llar</b><small>La llista, el menú i el calendari de casa</small></span>${icona('fletxa', 16)}</a>
+		<a class="s-fila" href="https://arnausentiscort.github.io/real-tiesada/" target="_blank" rel="noopener">${iconaPlena('escut')}<span class="s-fila-text"><b>Real Tiesada</b><small>Estadístiques i anàlisi de l’equip</small></span>${icona('fletxa', 16)}</a>
+		<a class="s-fila" href="https://arnausentiscort.github.io/boletus/" target="_blank" rel="noopener">${iconaPlena('bolet')}<span class="s-fila-text"><b>Boletus</b><small>Quan anar a buscar bolets</small></span>${icona('fletxa', 16)}</a>
 	</div>`)}
 	${votsPerPassar()}`;
 }
@@ -1808,17 +1810,24 @@ function vistaLector() {
 const cap = (x) =>
 	capcalera({
 		...x,
-		marca: `${estat.diners || estat.despeses ? `<button type="button" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${icona(estat.amagat ? 'ull-tancat' : 'ull', 20)}</button>` : ''}<button type="button" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${icona(modeClar() ? 'lluna' : 'sol', 20)}</button>`,
+		marca: `${estat.diners || estat.despeses ? `<button type="button" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${iconaPlena(estat.amagat ? 'ull-tancat' : 'ull', 22)}</button>` : ''}<button type="button" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${iconaPlena(modeClar() ? 'lluna' : 'sol', 22)}</button>`,
 	});
+// el que canvia tota la pantalla (de pestanya, de clar a fosc) es fon en lloc de saltar, si el mòbil en sap
+const fondre = (fes) => {
+	if (!document.startViewTransition || quiet() || document.hidden) return fes();
+	document.startViewTransition(fes);
+};
 // canviar de pantalla: a dalt de tot i amb l'entrada animada (només aquí: en tocar un botó de dins, la pàgina no torna a entrar)
 function anar(vista, part) {
 	estat.vista = vista;
 	if (part) estat.vistaMercat = part;
 	refreshLlegides();
 	const app = document.getElementById('app');
-	app.classList.add('entra');
-	pintar();
-	window.scrollTo(0, 0);
+	fondre(() => {
+		app.classList.add('entra');
+		pintar();
+		window.scrollTo(0, 0);
+	});
 	setTimeout(() => app.classList.remove('entra'), 900);
 }
 
@@ -1834,16 +1843,16 @@ function pintar() {
 		app.innerHTML = `<main class="pantalla"><p class="buit carregant">Carregant…</p></main>`;
 		return;
 	}
-	const TECLES = [['avui', 'espurna', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Mercat'], ['despeses', 'cartera', 'Despeses']];
+	const TECLES = [['avui', 'casa', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Mercat'], ['despeses', 'cartera', 'Despeses']];
 	const n = noves();
 	app.innerHTML = `
 	<main class="pantalla v-${estat.vista}">${{avui: vistaAvui, activitat: vistaActivitat, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina, iphone: vistaIphone}[estat.vista]()}</main>
 	${avisDesat()}
-	<nav class="pestanyes" aria-label="Seccions">${TECLES.map(([id, dibuix, nom]) => `<button type="button" data-vista="${id}" ${estat.vista === id ? 'aria-current="page"' : ''}>${icona(dibuix, 22)}<span>${nom}</span>${id === 'noticies' && n ? `<i class="pastilla" aria-label="${n} per llegir">${n}</i>` : ''}</button>`).join('')}</nav>
+	<nav class="pestanyes" aria-label="Seccions">${TECLES.map(([id, dibuix, nom]) => `<button type="button" data-vista="${id}" ${estat.vista === id ? 'aria-current="page"' : ''}>${estat.vista === id ? '<em class="pindola"></em>' : ''}${iconaPlena(dibuix, 23)}<span>${nom}</span>${id === 'noticies' && n ? `<i class="pastilla" aria-label="${n} per llegir">${n}</i>` : ''}</button>`).join('')}</nav>
 	${estat.lector !== null ? vistaLector() : ''}
 	${estat.carta ? vistaCarta() : ''}
 	${estat.projecte && estat.projectes?.[estat.projecte] ? vistaProjecte() : ''}`;
-	pintarElCel();
+	posarLaLlum();
 	document.querySelector('.filtres [aria-pressed="true"]')?.scrollIntoView({inline: 'center', block: 'nearest'});
 	document.body.classList.toggle('llegint', estat.lector !== null || !!estat.projecte);
 	if (estat.lector !== null) {
@@ -1968,7 +1977,10 @@ document.addEventListener('click', (ev) => {
 		estat.mesAct = Math.min(0, estat.mesAct + Number(b.dataset.mes));
 		pintar();
 	} else if (b.hasAttribute('data-mode')) {
-		posarMode(modeClar() ? 'fosc' : 'clar');
+		fondre(() => {
+			posarMode(modeClar() ? 'fosc' : 'clar');
+			pintar();
+		});
 		pintar();
 	} else if (b.hasAttribute('data-gimnas')) {
 		apuntar({dia: avui(), gimnas: !dadesActivitat().dies[avui()]?.gimnas});
