@@ -6,8 +6,9 @@
 import * as A from './avui.js';
 import {colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
 import {cosHtml, cosNoticia, resalta, fotoDe} from './noticia.js';
-import {capcalera, esc, icona, liniaDia, posarLaLlum, quiet} from './pantalla.js';
+import {capcalera, esc, icona, posarLaLlum, quiet} from './pantalla.js';
 import {iconaPlena} from './ples.js';
+import {area, corbaInversions, roda} from './portada.js';
 
 const TEMES = {
 	espai: {nom: 'Espai', icona: 'coet'},
@@ -118,6 +119,7 @@ const refreshLlegides = () => (estat.llegidesAbans = new Set(estat.vistes));
 const aplicar = (obert) => {
 	estat.personal = obert?.noticies ?? obert;
 	estat.idees = obert?.idees ?? null; // les idees que ja té Reshi
+	estat.fotosInici = obert?.fotos_inici ?? null; // les fotos de la portada on surt gent o casa seva
 	estat.projectes = obert?.projectes ?? null; // la nota de cada projecte de la vitrina (què ha fet, què falta)
 	estat.diners = obert?.diners ?? null; // els seus diners de debò
 	estat.resum = obert?.avui ?? null; // el que cal per dir què importa avui: extractes que falten, ritme del mes i torn de nit
@@ -599,19 +601,14 @@ function criptosAgrupades(d) {
 }
 function dinersAvui(msci) {
 	const d = estat.diners;
-	if (!d) return msci ? `<button type="button" class="diners" data-vista="mercat"><span class="peu">El teu MSCI World</span><strong>${pct(msci.canvis.setmana)}</strong><span class="diners-guany">aquesta setmana, ${preu(msci)}</span></button>` : '';
+	if (!d) return msci ? `<button type="button" class="prt-p" data-vista="mercat"><small>MSCI World</small><strong class="prt-n">${pct(msci.canvis.setmana)}</strong><span class="prt-s">aquesta setmana</span>${msci.serie?.length > 1 ? area({linia: msci.serie, color: 'var(--g1)', que: 'El MSCI World, l’últim mes'}) : ''}</button>` : '';
 	const meu = meuInvertit();
-	const trossos = [
-		{nom: 'Al compte', valor: d.compte.saldo_ara, guany: null},
-		...(d.inversions ?? []).filter((i) => i.valor > 0 || i.compres.length > 0).map((i) => ({nom: i.id === 'msci' ? 'MSCI World' : i.nom, valor: i.valor, guany: i.valor - i.aportat - i.saveback})),
-		...criptosAgrupades(d).map((c) => ({nom: c.nom, valor: c.valor, guany: c.guany})),
-	];
-	return `<button type="button" class="diners" data-vista="mercat" data-part="diners">
-		<span class="peu">Els teus diners</span>
-		<strong>${estat.amagat ? '•••• €' : xifraFina(d.total)}</strong>
-		${estat.amagat ? '<span class="diners-guany">Amagats. L’ull de dalt els torna a ensenyar.</span>' : meu ? `<span class="diners-guany"><b class="${meu.guany < 0 ? 'baixa' : 'puja'}">${signeFi(meu.guany)}</b> amb les inversions</span>` : ''}
-		<span class="parts" aria-hidden="true">${trossos.map((x, i) => (x.valor > 0 ? `<i style="flex-grow:${x.valor};opacity:${[1, 0.55, 0.32, 0.2][i] ?? 0.14}"></i>` : '')).join('')}</span>
-		${estat.amagat ? '' : `<span class="trossos">${trossos.map((x, i) => `<span><i style="opacity:${[1, 0.55, 0.32, 0.2][i] ?? 0.14}"></i>${esc(x.nom)}${x.guany != null ? `<small class="${x.guany >= 0 ? 'puja' : 'baixa'}">${signeFi(x.guany)}</small>` : '<small></small>'}<b>${xifraFina(x.valor)}</b></span>`).join('')}</span>`}
+	const corba = corbaInversions(d, estat.dades.mercat);
+	return `<button type="button" class="prt-p" data-vista="mercat" data-part="diners">
+		<small>Els teus diners</small>
+		<strong class="prt-n ${d.total >= 1e5 ? 'llarga' : ''}">${estat.amagat ? '•••• €' : xifraFina(d.total)}</strong>
+		<span class="prt-s">${estat.amagat ? 'Amagats' : meu ? `<b class="${meu.guany < 0 ? 'baixa' : 'puja'}">${signeDiners(meu.guany)}</b> invertint` : 'Al compte'}</span>
+		${corba ? `${area({linia: corba.valor, compara: corba.posat, color: 'var(--g1)', que: 'El que valen les inversions l’últim mes i, en puntejat, el que hi has posat'})}<span class="prt-peu">Puntejat, hi has posat</span>` : ''}
 	</button>`;
 }
 // com va el mes: el que ha gastat dia a dia (línia) al costat del que és normal (puntejada); l'últim mes sencer si l'extracte és vell
@@ -619,20 +616,43 @@ function mesAvui() {
 	const m = estat.despeses?.meus;
 	if (!m || !Object.keys(m).length) return '';
 	const r = estat.resum?.ritme;
-	if (!r) {
-		const mes = mesDespeses();
-		return `<div class="s-llista">${filaAvui('despeses', `Despeses ${A.deMes(Number(mes.slice(5)) - 1)}`, 'Per categories, i el que has guardat', estat.amagat ? '•••' : eur(m[mes].despesa), 'cartera')}</div>`;
-	}
+	const nom = (mes) => { const n = A.MESOS[Number(mes.slice(5)) - 1]; return n[0].toUpperCase() + n.slice(1); };
+	if (!r) return `<button type="button" class="prt-p" data-vista="despeses"><small>${nom(mesDespeses())}</small><strong class="prt-t">${estat.amagat ? 'Gastat •••' : `${eur(m[mesDespeses()].despesa)} gastats`}</strong></button>`;
 	const gastat = r.ara.at(-1) ?? 0;
-	const dif = r.normal ? gastat - r.normal[Math.min(r.ara.length, r.normal.length) - 1] : null;
-	const max = Math.max(...r.ara, ...(r.normal ?? []), 1);
-	const pts = (xs) => xs.map((v, i) => `${((i / Math.max(1, r.dies - 1)) * 300).toFixed(1)},${(90 - (v / max) * 86).toFixed(1)}`).join(' ');
-	const nom = A.MESOS[Number(r.mes.slice(5)) - 1];
-	const al = /^[aeiou]/.test(nom) ? `A l’${nom}` : `Al ${nom}`;
-	const titol = dif == null ? `${al}, ${estat.amagat ? '•••' : eur(gastat)}` : Math.abs(dif) < 15 ? `${al}, com cada mes` : `${al}, ${estat.amagat ? '' : `${eur(Math.abs(dif))} `}${dif > 0 ? 'més' : 'menys'} del normal`;
-	return `<button type="button" class="mes" data-vista="despeses"><span class="peu">${r.fins < r.dies ? `Fins al dia ${r.fins}` : 'El mes sencer'}${estat.amagat ? '' : `, ${eur(gastat)}`}</span><strong>${titol}</strong>
-		<svg viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true">${r.normal ? `<polyline class="normal" points="${pts(r.normal)}" vector-effect="non-scaling-stroke"/>` : ''}<polyline class="ara" points="${pts(r.ara)}" vector-effect="non-scaling-stroke"/></svg>
-		<span class="mes-peu"><span>1</span><span>${r.normal ? `Puntejat, el normal de ${r.mesos} mesos` : ''}</span><span>${r.dies}</span></span></button>`;
+	const dif = r.normal ? gastat - r.normal[Math.min(r.ara.length, r.normal.length) - 1] : 0;
+	const sentit = dif > 0 ? 'més' : 'menys';
+	const titol = !r.normal ? (estat.amagat ? 'Gastat •••' : `${eur(gastat)} gastats`) : Math.abs(dif) < 15 ? 'Has gastat el de sempre' : estat.amagat ? `Has gastat ${sentit} del normal` : `${eur(Math.abs(dif))} ${sentit} del normal`;
+	return `<button type="button" class="prt-p" data-vista="despeses"><small>${nom(r.mes)}${r.fins < r.dies ? `, fins al ${r.fins}` : ''}</small><strong class="prt-t">${titol}</strong>
+		${area({linia: r.ara, compara: r.normal, total: r.dies, zero: true, color: 'var(--g2)', que: 'El que has gastat dia a dia i, en puntejat, el normal'})}
+		${r.normal ? '<span class="prt-peu">Puntejat, el normal</span>' : ''}</button>`;
+}
+// el projecte que ha tocat fa menys, dels que tenen feina pendent. Els que tenen foto; la resta, el seu color
+const FOTO_PROJECTE = {'lampara-mesita': 'projecte-lampara-mesita.jpg', firestick: 'projecte-firestick.webp', reshi: 'projecte-reshi.webp'};
+const net = (t) => t.replace(/^\s*(?:[-*]\s*)?(?:\[[ x]\]\s*)?(?:\d+\.\s*)?/i, '').replace(/~~.*?~~/g, '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim();
+function tocaAvui() {
+	const p = estat.resum?.toca;
+	if (!p) return '';
+	const f = FOTO_PROJECTE[p.id];
+	const icon = estat.dades.vitrina.find((x) => x.id === p.id)?.icona ?? 'espurna';
+	return `<button type="button" class="prt-p prt-toca" data-projecte="${esc(p.id)}" ${estat.projectes?.[p.id] ? '' : 'disabled'} ${f ? `style="background-image:url(${f})"` : ''}>${f ? '' : `<i class="prt-logo">${icona(icon, 30)}</i>`}<span><small>El projecte que toca</small><b>${esc(p.titol)}</b><em>${esc(net(p.pendent))}</em></span></button>`;
+}
+const noticiesAvui = () => {
+	const quatre = [...meves()].sort(ordre).filter((t) => fotoDe(t)).slice(0, 4);
+	return quatre.length < 2 ? '' : `<div class="prt-noticies">${quatre.slice(0, quatre.length - (quatre.length % 2)).map((t) => `<button type="button" class="prt-p prt-noticia" data-noticia-avui="${t.id}">${foto(t, 'prt-foto-n')}<span>${esc(t.titol)}</span></button>`).join('')}</div>`;
+};
+// el quadradet de color: cada dia, un projecte seu. Les que comencen per «privat:» (gent i casa) venen xifrades a privat.json: sense el codi no hi són.
+// En tocar-lo s'obre la nota del projecte, si el mòbil la té
+const FOTOS_MEVES = [['ini-joc.jpg', 'El vostre joc', 'joc-recuperat'], ['privat:equip', 'La Real Tiesada', 'real-tiesada-app'], ['projecte-lampara-mesita.jpg', 'La làmpada', 'lampara-mesita'], ['ini-joc2.jpg', 'El vostre joc', 'joc-recuperat'], ['privat:pis', 'El pis de la Prim', ''], ['ini-copa.jpg', 'La copa', 'peces-3d']];
+function portadaAvui({nom, titol, frase, boto}) {
+	const fotos = FOTOS_MEVES.map(([f, ...x]) => [f.startsWith('privat:') ? estat.fotosInici?.[f.slice(7)] : f, ...x]).filter(([f]) => f);
+	const dia = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+	const [src, que, id] = fotos[dia % fotos.length];
+	return `<header class="ini">
+		<div class="marca"><button type="button" class="marca-nom" data-vista="avui" aria-label="Reshi, a l’Avui"><img src="icona-192.png" alt=""><b>Reshi</b></button><span class="marca-dreta">${botonsMarca()}</span></div>
+		<div class="ini-cos"><div class="ini-text"><p>${esc(nom)}</p><h1 class="${titol.length > 34 ? 'llarg' : ''}">${esc(titol)}</h1>${frase ? `<span>${esc(frase)}</span>` : ''}</div>
+			<button type="button" class="ini-foto" aria-label="${esc(que)}" ${estat.projectes?.[id] ? `data-projecte="${id}"` : 'disabled'}><img src="${esc(src)}" alt=""></button></div>
+		${boto}
+	</header>`;
 }
 
 // el que val la pena saber ara: una frase, la notícia que més importa i el que ve (calendari, o l'agenda de les notícies)
@@ -647,12 +667,11 @@ const quanEs = (iso) => {
 };
 function avuiDeDebo() {
 	const e = estat.dades.edicio;
-	const noticia = [...meves()].sort(ordre)[0] ?? null;
 	const cal = estat.calendari?.disponible ? estat.calendari.esdeveniments : [];
 	let properes = cal.filter((x) => !A.passat(x)).slice(0, 7).map((x) => ({data: x.inici.slice(0, 10) < avui() ? avui() : x.inici.slice(0, 10), text: x.titol, hora: x.tot_el_dia ? '' : x.inici.slice(11, 16)}));
 	const meus = properes.length > 0; // si no té res al calendari, les dates de les notícies
 	if (!meus) properes = e.agenda.filter((a) => a.data >= avui()).slice(0, 4).map((a) => ({data: a.data, text: a.text, hora: ''}));
-	return {noticia, properes, meus};
+	return {properes, meus};
 }
 // què importa ara mateix (avui.js, el mateix que a l'ordinador), amb el que el mòbil sap
 function importa() {
@@ -671,42 +690,42 @@ function importa() {
 }
 const DIBUIX_DE = {mercat: 'mercat', despeses: 'cartera', llista: 'llista', noticies: 'noticies', 'torn-nit': 'lluna'};
 const VISTA_DE = {mercat: 'mercat', despeses: 'despeses', llista: 'llista', noticies: 'noticies'};
-const targetaNoticia = (t) => `<button type="button" class="portada" data-noticia-avui="${t.id}">
-	${foto(t, 'portada-foto')}
-	<span class="portada-text"><span class="peu">${estat.vistes.has(clau(t)) ? 'L’última notícia' : 'La notícia'}</span><h2>${esc(t.titol)}</h2><span class="portada-frase">${esc(t.frase)}</span></span>
-</button>`;
-
 function vistaAvui() {
 	const ara = A.ara();
 	const nom = A.dataLlarga(ara);
 	const saluda = `${A.salutacio(ara)}, Arnau`;
-	const {noticia, properes, meus} = avuiDeDebo();
+	const {properes, meus} = avuiDeDebo();
 	const msci = estat.dades.mercat?.actius?.find((x) => x.id === 'msci');
 	const [primer, ...altres] = importa();
-	const deAvui = (estat.calendari?.esdeveniments ?? []).filter((e) => !e.tot_el_dia && e.inici.slice(0, 10) === avui()).map((e) => new Date(e.inici));
 	const vaA = (x) => VISTA_DE[x?.va?.[1]];
 	const detall = (x) => (x.diners && estat.amagat ? 'Xifra amagada' : x.detall);
 	const a = dadesActivitat();
 	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
 	const perComprar = dadesCoses().coses.filter((c) => c.estat !== 'comprada');
 	const majuscula = (t) => t[0].toUpperCase() + t.slice(1);
-	return `${cap({
-		nom: `${saluda}. ${majuscula(nom)}`,
+	const jaSurt = primer?.id?.startsWith('cal-') ? primer.titol : '';
+	const repetit = properes.findIndex((e) => jaSurt.includes(e.text)); // el pla que ja surt a la foto no es repeteix a sota
+	if (repetit >= 0) properes.splice(repetit, 1);
+	const tambe = altres.filter((x) => !/^(cal-|noticies$|agenda$)/.test(x.id ?? '')).slice(0, 3);
+	const mes = estat.resum?.ritme?.mes ?? (estat.despeses?.meus ? mesDespeses() : null);
+	const grafics = [dinersAvui(msci), mesAvui()].filter(Boolean);
+	return `${portadaAvui({
+		nom: majuscula(nom),
 		titol: primer ? primer.titol : A.fraseTranquilla(ara),
 		frase: primer ? detall(primer) : '',
-		boto: vaA(primer) ? `<button type="button" class="cel-boto" data-vista="${vaA(primer)}">Obrir ${icona('endavant', 15)}</button>` : '',
-		sota: liniaDia(deAvui),
+		boto: vaA(primer) ? `<button type="button" class="prt-boto" data-vista="${vaA(primer)}">${vaA(primer) === 'noticies' ? 'Llegir' : 'Obrir'}</button>` : '',
 	})}
 	${estat.personal ? '' : formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners, el calendari i la llista. El mòbil el recordarà.`)}
-	${altres.length ? `<ul class="tambe">${altres.slice(0, 3).map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${tambe.length ? `<ul class="tambe">${tambe.map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${grafics.length ? `<div class="prt-costat ${grafics.length < 2 ? 'un' : ''}">${grafics.join('')}</div>` : ''}
+	${properes.length ? seccio(meus ? 'El que ve' : 'Dates de les notícies', `<ol class="dates">${properes.slice(0, 3).map((e) => filaData(e.data, e.text, e.hora)).join('')}</ol>`) : ''}
+	${mes ? roda(estat.despeses?.meus?.[mes]?.categories, mes, estat.amagat, eur) : ''}
 	${!AMB_ACTIVITAT || !estat.personal ? '' : `<section class="activitat">${activitatGran(a)}${barresSetmana(a)}
 		${AMB_GIMNAS ? `<p class="act-peu"><b>${gimnasos} de ${a.objectius.gimnas}</b> dies de gimnàs aquesta setmana</p>` : ''}
 		<button type="button" class="act-mes-boto" data-vista="activitat">Tota l’activitat ${icona('endavant', 16)}</button>
 	</section>`}
-	${dinersAvui(msci)}
-	${noticia ? targetaNoticia(noticia) : ''}
-	${mesAvui()}
-	${properes.length ? seccio(meus ? 'El que ve' : 'Dates de les notícies', `<ol class="dates">${properes.map((e) => filaData(e.data, e.text, e.hora)).join('')}</ol>`) : ''}
+	${tocaAvui()}
+	${noticiesAvui()}
 	<div class="s-llista">
 		${estat.personal ? filaAvui('llista', 'Per comprar', perComprar.slice(0, 3).map((c) => c.nom.split(/[(,]/)[0].trim()).join(', ') || 'Res per comprar', perComprar.length, 'llista') : ''}
 		${filaAvui('vitrina', 'Vitrina', 'El que has fet', null, 'copa')}
@@ -1807,11 +1826,8 @@ function vistaLector() {
 }
 
 // els botons de dalt a la dreta: amagar els diners (si n'hi ha) i el mode clar o fosc
-const cap = (x) =>
-	capcalera({
-		...x,
-		marca: `${estat.diners || estat.despeses ? `<button type="button" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${iconaPlena(estat.amagat ? 'ull-tancat' : 'ull', 22)}</button>` : ''}<button type="button" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${iconaPlena(modeClar() ? 'lluna' : 'sol', 22)}</button>`,
-	});
+const botonsMarca = () => `${estat.diners || estat.despeses ? `<button type="button" data-amagar-diners aria-pressed="${estat.amagat}" aria-label="${estat.amagat ? 'Mostrar els meus diners' : 'Amagar els meus diners'}">${iconaPlena(estat.amagat ? 'ull-tancat' : 'ull', 22)}</button>` : ''}<button type="button" data-mode aria-label="${modeClar() ? 'Passar al mode fosc' : 'Passar al mode clar'}">${iconaPlena(modeClar() ? 'lluna' : 'sol', 22)}</button>`;
+const cap = (x) => capcalera({...x, marca: botonsMarca()});
 // el que canvia tota la pantalla (de pestanya, de clar a fosc) es fon en lloc de saltar, si el mòbil en sap
 const fondre = (fes) => {
 	if (!document.startViewTransition || quiet() || document.hidden) return fes();
