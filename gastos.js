@@ -1,6 +1,6 @@
 // Les despeses, mes a mes (30/12/2026). Es tria un mes i tota la pantalla parla d'aquell mes: quant, quines coses no són de cada mes (i per
 // tant expliquen que un mes pugi) i el dia a dia al costat del que és normal. El mateix cos a l'ordinador (Despeses.tsx) i al mòbil (app.js);
-// els números els fa despeses.viure. A l'ordinador, a més, cada grup s'obre i ensenya els pagaments (al mòbil no hi viatgen).
+// els números els fa despeses.viure. Cada grup s'obre i ensenya els pagaments; al mòbil, sense el nom de cap persona i sense poder-los canviar.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 const MESOS = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
@@ -40,7 +40,25 @@ function barres(v, m, e) {
 	<p class="gs-clau"><span><i class="gs-dia"></i>El dia a dia</span><span><i class="gs-coses"></i>Coses que no pagues cada mes</span><span><i class="gs-ratlla"></i>Un mes normal, ${e(v.normal)}</span></p>`;
 }
 
-const pagament = (p, e, boto) => `<li><small>${Number(p.data.slice(8))}/${Number(p.data.slice(5, 7))}</small><span>${esc(p.nom)}${p.meitat ? '<small>la teva meitat</small>' : ''}</span><b>${e(-p.import, 2)}</b>${boto ? `<button type="button" data-gs-puntual="${esc(p.id)}" data-si="${p.puntual ? '' : '1'}">${p.puntual ? 'És de cada mes' : 'No és de cada mes'}</button>` : ''}</li>`;
+// el banc ho escriu tot en majúscules: «BON AREA PASSEIG» → «Bon Area Passeig» (les sigles curtes, com IKEA o K10, es queden)
+const net = (brut, n = brut.replace(/^SUMUP \*/i, '')) => (/[a-zà-ú]{2}/.test(n) ? n : n.replace(/\p{L}{5,}|(?<=\s)\p{L}{2,4}(?=\s|$)|^\p{L}{2,4}(?=\s)/gu, (x) => x[0] + x.slice(1).toLowerCase()));
+
+const pagament = (p, e, boto) => `<li><small>${Number(p.data.slice(8))}/${Number(p.data.slice(5, 7))}</small><span>${esc(net(p.nom))}${p.meitat ? '<small>la teva meitat</small>' : ''}</span><b>${e(-p.import, 2)}</b>${boto && p.id ? `<button type="button" data-gs-puntual="${esc(p.id)}" data-si="${p.puntual ? '' : '1'}">${p.puntual ? 'És de cada mes' : 'No és de cada mes'}</button>` : ''}</li>`;
+
+// al mòbil, els pagaments junts per lloc: «La Pasion Bcn, 14 cops». A l'ordinador van d'un en un, que s'hi poden canviar
+function pagaments(movs, e) {
+	if (movs[0]?.id) return `<ul class="gs-pagaments">${movs.map((p) => pagament(p, e, true)).join('')}</ul>`;
+	const llocs = new Map();
+	for (const p of movs) {
+		const clau = `${p.nom}|${p.import > 0}`;
+		const l = llocs.get(clau) ?? {nom: p.nom, dies: [], total: 0};
+		l.dies.push(p.data);
+		l.total -= p.import;
+		llocs.set(clau, l);
+	}
+	const quan = (l) => (l.dies.length > 1 ? `${l.dies.length} cops` : `el dia ${Number(l.dies[0].slice(8))}`);
+	return `<ul class="gs-pagaments gs-llocs">${[...llocs.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)).map((l) => `<li><span>${esc(net(l.nom))}<small>${l.total < 0 ? 't’ho van tornar, ' : ''}${quan(l)}</small></span><b>${e(l.total, 2)}</b></li>`).join('')}</ul>`;
+}
 
 function coses(m, e, obert) {
 	if (!m.coses.length) return '';
@@ -51,8 +69,8 @@ function coses(m, e, obert) {
 		.map((c, i) => {
 			const tornat = c.pagat - c.v;
 			const id = `cosa-${i}`;
-			const dins = `<span class="gs-nom"><b>${esc(Maj(/^[A-ZÀ-Ú .'’]+$/.test(c.nom) ? c.nom.toLowerCase() : c.nom))}</b><small>${tornat >= 1 ? `Vas pagar ${e(c.pagat)} i te’n van tornar ${e(tornat)}` : esc(c.cat)}</small></span><b class="gs-v">${e(c.v)}</b>`;
-			return `<li>${c.movs ? `<button type="button" class="gs-fila" data-gs-obre="${id}" aria-expanded="${obert === id}">${dins}<i class="gs-fletxa"></i></button>${obert === id ? `<ul class="gs-pagaments">${c.movs.map((p) => pagament(p, e, true)).join('')}</ul>` : ''}` : `<div class="gs-fila">${dins}</div>`}</li>`;
+			const dins = `<span class="gs-nom"><b>${esc(Maj(net(c.nom)))}</b><small>${tornat >= 1 ? `Vas pagar ${e(c.pagat)} i te’n van tornar ${e(tornat)}` : esc(c.cat)}</small></span><b class="gs-v">${e(c.v)}</b>`;
+			return `<li>${c.movs ? `<button type="button" class="gs-fila" data-gs-obre="${id}" aria-expanded="${obert === id}">${dins}<i class="gs-fletxa"></i></button>${obert === id ? pagaments(c.movs, e) : ''}` : `<div class="gs-fila">${dins}</div>`}</li>`;
 		})
 		.join('')}</ul></section>`;
 }
@@ -67,7 +85,7 @@ function diaADia(m, e, obert, amagat) {
 			const id = `grup-${g.nom}`;
 			const dins = `<span class="gs-nom"><b>${esc(g.nom)}</b><small class="${dif >= 15 ? 'gs-puja' : ''}">${g.v < 0 ? 'T’han tornat més del que has posat' : nota}</small></span><b class="gs-v">${e(g.v)}</b>
 			<span class="gs-linia" aria-hidden="true"><i style="width:${(Math.max(0, g.v) / max) * 100}%"></i>${g.normal > 0 ? `<em style="left:${(g.normal / max) * 100}%"></em>` : ''}</span>`;
-			return `<li>${g.movs?.length ? `<button type="button" class="gs-fila" data-gs-obre="${esc(id)}" aria-expanded="${obert === id}">${dins}<i class="gs-fletxa"></i></button>${obert === id ? `<ul class="gs-pagaments">${g.movs.map((p) => pagament(p, e, true)).join('')}</ul>` : ''}` : `<div class="gs-fila">${dins}</div>`}</li>`;
+			return `<li>${g.movs?.length ? `<button type="button" class="gs-fila" data-gs-obre="${esc(id)}" aria-expanded="${obert === id}">${dins}<i class="gs-fletxa"></i></button>${obert === id ? pagaments(g.movs, e) : ''}` : `<div class="gs-fila">${dins}</div>`}</li>`;
 		})
 		.join('')}</ul>
 	<p class="gs-clau"><span><i class="gs-marca"></i>El que és normal per a tu</span></p></section>`;

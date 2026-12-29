@@ -944,7 +944,7 @@ function vistaDespeses() {
 	if (!estat.personal) return `${cap(buida)}${formCodi('Els teus diners', 'Posa el codi per veure’ls.')}`;
 	if (!estat.despeses?.meus || !Object.keys(estat.despeses.meus).length) return `${cap(buida)}<p class="buit">Encara no hi ha extractes importats.</p>`;
 	const v = estat.despeses.viure;
-	if (v?.detall) return `${cap({nom: 'Despeses', ...capGastos(v, estat.gsMes, estat.amagat)})}${cosGastos({v, mes: estat.gsMes, amagat: estat.amagat})}`;
+	if (v?.detall) return `${cap({nom: 'Despeses', ...capGastos(v, estat.gsMes, estat.amagat)})}${cosGastos({v, mes: estat.gsMes, obert: estat.gsObert, amagat: estat.amagat})}`;
 	const d = estat.despeses.meus;
 	const mes = mesDespeses();
 	const x = d[mes];
@@ -1951,6 +1951,12 @@ document.addEventListener('click', (ev) => {
 	}
 	if (b.dataset.gsMes) {
 		estat.gsMes = b.dataset.gsMes;
+		estat.gsObert = null;
+		pintar();
+		return;
+	}
+	if (b.dataset.gsObre) {
+		estat.gsObert = estat.gsObert === b.dataset.gsObre ? null : b.dataset.gsObre;
 		pintar();
 		return;
 	}

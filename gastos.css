@@ -69,3 +69,6 @@ button.gs-fila { padding-right: 26px; cursor: pointer; }
 @media (max-width: 900px) { .gs-dues { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) { .gs-mesos { gap: 4px; } .gs-mesos b { font-size: 15.5px; } .gs-barra { height: 160px; } .gs-pagaments li { grid-template-columns: 38px minmax(0, 1fr) auto; } .gs-pagaments button { grid-column: 2 / -1; justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .gs-fletxa { transition: none; } }
+/* al mòbil: un lloc per línia, amb quants cops */
+.gs .gs-llocs li { grid-template-columns: minmax(0, 1fr) auto; min-height: 50px; padding: 5px 0; }
+.gs .gs-llocs span small { display: block; margin: 0; }
