@@ -1,6 +1,6 @@
 /* Despeses, mes a mes (30/12/2026), a l'ordinador i al mòbil. Violeta: el dia a dia. Ambre: el que no és de cada mes. */
-.gs { --gs-dia: #8f7dff; --gs-cosa: #c98500; --gs-super: #2fae68; display: grid; gap: var(--buit, 14px); min-width: 0; }
-:root[data-mode='clar'] .gs { --gs-dia: #5a48dc; --gs-cosa: #b86e00; --gs-super: #16803e; }
+.gs { --gs-dia: #8f7dff; --gs-cosa: #c98500; --gs-super: #2fae68; --gs-inv: #1f9fb0; display: grid; gap: var(--buit, 14px); min-width: 0; }
+:root[data-mode='clar'] .gs { --gs-dia: #5a48dc; --gs-cosa: #b86e00; --gs-super: #16803e; --gs-inv: #008a9c; }
 .gs .sc { display: block; margin: 0; min-width: 0; padding: 16px var(--dins, 16px); border-radius: var(--r-vidre); background: var(--vidre); box-shadow: var(--vidre-ombra); }
 .gs .sc > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 0; margin: 0 0 8px; }
 .gs .sc h2 { margin: 0; padding: 0; }
@@ -72,3 +72,37 @@ button.gs-fila { padding-right: 26px; cursor: pointer; }
 /* al mòbil: un lloc per línia, amb quants cops */
 .gs .gs-llocs li { grid-template-columns: minmax(0, 1fr) auto; min-height: 50px; padding: 5px 0; }
 .gs .gs-llocs span small { display: block; margin: 0; }
+/* d'on venen i cap on van: entra (neutre), gastes (violeta), inverteixes (turquesa), guardes (verd) */
+.gs i.gs-entra { background: var(--fort); opacity: 0.72; }
+.gs i.gs-inv { background: var(--gs-inv); }
+.gs i.gs-guarda { background: var(--gs-super); }
+.gs i.gs-treu { background: none; box-shadow: inset 0 0 0 2px var(--dolent); }
+.gs .gs-vista { margin: 0; }
+.gs-flux { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 4px 0 10px; }
+.gs-flux small { font-size: 14px; color: var(--text-2); }
+.gs-flux span { display: flex; gap: 2px; height: 22px; }
+.gs-flux i { display: block; min-width: 3px; border-radius: 5px; }
+.gs-parts li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 11px 0; }
+.gs-parts li + li { border-top: 1px solid var(--linia); }
+.gs-parts li > i { width: 12px; height: 12px; border-radius: 4px; }
+.gs-parts span { font-size: 16px; font-weight: 620; color: var(--fort); }
+.gs-parts small { display: block; margin-top: 2px; font-size: 14px; font-weight: 450; line-height: 1.4; color: var(--text-2); }
+.gs-parts b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fort); }
+.gs .gs-prova { margin: 14px 0 10px; font-size: 17px; font-weight: 650; color: var(--fort); }
+.gs-tria { display: flex; gap: 6px; }
+.gs-tria button { flex: 1 1 auto; display: grid; place-content: center; justify-items: center; min-width: 0; min-height: 50px; padding: 0 6px; border: 0; border-radius: 14px; font: 600 14.5px var(--lletra); letter-spacing: -0.01em; white-space: nowrap; color: var(--text); background: var(--tou); cursor: pointer; }
+.gs-tria button.triat { color: var(--fort); background: var(--triat-fons); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gs-tria small { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.gs .gs-resultat { margin: 14px 0 8px; font-size: 16px; line-height: 1.45; color: var(--text); }
+.gs-resultat strong { display: block; margin-bottom: 3px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--fort); }
+.gs-parells { display: flex; gap: 8px; }
+.gs-parells li { flex: 1; display: grid; justify-items: center; gap: 5px; min-width: 0; }
+.gs-parells li > span { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 180px; }
+.gs-parells span > i, .gs-parells em { width: min(30px, 40%); }
+.gs-parells em { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 100%; }
+.gs-parells i { display: block; flex: none; border-radius: 4px; }
+.gs-parells small { overflow: hidden; max-width: 100%; font-size: 14px; text-overflow: ellipsis; color: var(--text-2); }
+.gs-parells b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gs-parells b.puja { color: var(--bo, var(--gs-super)); }
+.gs-parells b.baixa { color: var(--dolent); }
+.gs .gs-peu { margin: 10px 0 0; }
