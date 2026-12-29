@@ -1,0 +1,79 @@
+/* Inversions (30/12/2026), a l'ordinador i al mòbil. Els dos colors s'han comprovat amb daltonisme i contrast, en clar i en fosc. */
+.iv { --iv-msci: #8f7dff; --iv-btc: #c98500; display: grid; gap: var(--buit, 14px); min-width: 0; }
+:root[data-mode='clar'] .iv { --iv-msci: #5a48dc; --iv-btc: #b86e00; }
+.iv .sc { display: block; margin: 0; min-width: 0; }
+.iv .sc > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; }
+.iv .sc h2 { margin: 0; padding: 0; }
+.iv dl, .iv dd, .iv h3, .iv p, .iv ul { margin: 0; padding: 0; list-style: none; }
+.iv .puja { color: var(--ok); }
+.iv .baixa { color: var(--dolent); }
+.iv i[class^='iv-'] { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 3.5px; background: var(--iv-msci); }
+.iv i.iv-btc { background: var(--iv-btc); }
+.iv i.iv-posat { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--text-2); background: none; }
+
+.iv-graf { position: relative; height: clamp(230px, 30vw, 340px); touch-action: pan-y; cursor: crosshair; }
+.iv-graf svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.iv-graf polygon { fill: var(--iv-msci); fill-opacity: 0.34; }
+.iv-graf polygon.iv-btc { fill: var(--iv-btc); }
+.iv-graf polyline { fill: none; stroke: var(--iv-msci); stroke-width: 2; stroke-linejoin: round; }
+.iv-graf polyline.iv-btc { stroke: var(--iv-btc); }
+.iv-graf polyline.iv-posat { stroke: var(--text-2); stroke-width: 1.75; stroke-dasharray: 5 5; }
+.iv-ratlla { position: absolute; left: 0; right: 0; border-top: 1px solid var(--linia); pointer-events: none; }
+.iv-ratlla small { position: absolute; left: 0; bottom: 3px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.iv-eix { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--linia); font-size: 14px; color: var(--text-2); }
+.iv .iv-clau { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 14px; color: var(--text-2); }
+.iv-clau span { display: inline-flex; align-items: center; gap: 7px; }
+.iv-agulla { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: var(--fort); pointer-events: none; }
+.iv-llegir { position: absolute; z-index: 2; top: 6px; display: grid; gap: 5px; min-width: 186px; padding: 11px 13px; border-radius: 14px; font-size: 14px; color: var(--text); background: var(--elevat-2); box-shadow: var(--ombra-2); pointer-events: none; }
+.iv-agulla[hidden], .iv-llegir[hidden] { display: none; }
+.iv-llegir[data-costat='dreta'] { transform: translateX(12px); }
+.iv-llegir[data-costat='esquerra'] { transform: translateX(calc(-100% - 12px)); }
+.iv-llegir span { display: flex; align-items: center; gap: 7px; }
+.iv-llegir em { margin-left: auto; padding-left: 14px; font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.iv-posicions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: inherit; }
+.iv .iv-pos > header { display: flex; align-items: center; gap: 9px; margin: 0; }
+.iv-pos h3 { font-size: 18px; font-weight: 680; letter-spacing: -0.02em; color: var(--fort); }
+.iv-pos header small { margin-left: auto; font-size: 14px; color: var(--text-2); }
+.iv .iv-val { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 10px 0 12px; }
+.iv-val strong { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--fort); }
+.iv-val b { font-size: 19px; font-weight: 680; font-variant-numeric: tabular-nums; }
+.iv-val b small { font-size: 15px; font-weight: 550; }
+.iv-pos dl div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--linia); font-size: 15px; }
+.iv dt { color: var(--text-2); }
+.iv dd { font-weight: 620; font-variant-numeric: tabular-nums; text-align: right; }
+.iv dd small { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.iv details { border-top: 1px solid var(--linia); }
+.iv summary { display: flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent); cursor: pointer; list-style: none; }
+.iv summary::-webkit-details-marker { display: none; }
+.iv summary::after { content: ''; width: 7px; height: 7px; margin: -3px 4px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 200ms var(--surt); }
+.iv details[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.iv details li { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; font-size: 15px; color: var(--text-2); }
+.iv details li b { font-weight: 620; font-variant-numeric: tabular-nums; color: var(--text); }
+
+.iv-noticies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.iv-not { display: grid; align-content: start; gap: 8px; padding: 0; border: 0; text-align: left; font: inherit; color: var(--text); background: none; cursor: pointer; }
+.iv-foto { display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--tou); }
+.iv-foto img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 400ms var(--surt); }
+.iv-not:hover img { transform: scale(1.03); }
+.iv-not b { font-size: 16px; font-weight: 650; line-height: 1.32; letter-spacing: -0.012em; color: var(--fort); }
+.iv-not small { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-2); }
+.iv-peu dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 14px 28px; font-size: 15px; }
+.iv-peu dl div { display: grid; gap: 2px; }
+.iv-peu dd { font-size: 18px; text-align: left; color: var(--fort); }
+.iv-mes { justify-self: start; }
+@media (max-width: 700px) {
+	.iv .s-seg { width: 100%; }
+	.iv .s-seg button { flex: 1; min-height: 44px; }
+	.iv-val strong { font-size: 34px; }
+	.iv-noticies { grid-template-columns: 1fr; gap: 22px; }
+	.iv-peu dl { grid-template-columns: 1fr; gap: 0; }
+	.iv-peu dl div { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 0; }
+	.iv-peu dl div + div { border-top: 1px solid var(--linia); }
+	.iv-peu dd { font-size: 16px; text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) { .iv-foto img, .iv summary::after { transition: none; } }
+/* al mòbil les seccions no porten placa: aquí sí, com a la resta de pantalles */
+.v-mercat .iv .sc { padding: 16px var(--dins, 16px); border-radius: var(--r-vidre); background: var(--vidre); box-shadow: var(--vidre-ombra); }
+.v-mercat .iv-posicions { gap: 14px; }
+.v-mercat .iv { margin-top: 4px; }

@@ -952,13 +952,31 @@ function vistaDespeses() {
 	const mitjana = altres.length ? altres.reduce((t, m) => t + d[m].despesa, 0) / altres.length : null;
 	const dif = mitjana != null ? x.despesa - mitjana : null;
 	const amagat = estat.amagat;
-	const mesos = Object.keys(d).sort().slice(-12);
+	const mesos = Object.keys(d).filter((m) => m <= avui().slice(0, 7)).sort().slice(-12);
 	return `${cap({
 		nom: 'Despeses',
 		titol: amagat ? `${al}, xifres amagades` : esAra ? `De moment, ${eur(x.despesa)} ${al.toLowerCase()}` : queda >= 0 ? `${al} vas guardar ${eur(queda)}` : `${al} te’n van faltar ${eur(-queda)}`,
 		frase: amagat ? 'L’ull de dalt les torna a ensenyar.' : dif != null ? `${esAra ? 'Has gastat' : 'Vas gastar'} ${eur(x.despesa)}, ${eur(Math.abs(dif))} ${dif > 0 ? 'més' : 'menys'} que la mitjana dels altres mesos.` : `Hi va entrar ${eur(x.ingressos)}.`,
 		perfil: {tipus: 'barres', que: 'El que has gastat cada mes', punts: mesos.map((m) => ({v: d[m].despesa, valor: amagat ? '•••' : eur(d[m].despesa), nota: `${nom(m)}${d[m].incomplet ? ', incomplet' : ''}`, triat: m === mes, dades: `data-mes-despeses="${m}"`})), eix: mesos.map((m, i) => ({x: (i + 0.5) / mesos.length, text: nom(m).slice(0, mesos.length > 8 ? 1 : 3)}))},
-	})}${despesesMeves()}${compartitResum()}`;
+	})}${costaViure()}${despesesMeves()}${compartitResum()}`;
+}
+// el que li costa un mes normal i el menjar de cada mes (despeses.viure, els mateixos números que a l'ordinador)
+function costaViure() {
+	const x = estat.despeses?.viure;
+	if (!x) return '';
+	const e = (v) => (estat.amagat ? '•••' : eur(v));
+	const nom = (m) => A.MESOS[Number(m.slice(5, 7)) - 1];
+	const grups = x.grups.filter((g) => Math.abs(g.v) >= 1);
+	const max = Math.max(...grups.map((g) => g.v), 1);
+	const tot = (m) => m.fora + m.super;
+	const maxM = Math.max(...x.menjar.map(tot), 1);
+	const mitjana = (f) => x.menjar.reduce((t, m) => t + f(m), 0) / x.menjar.length;
+	return `${seccio('El que em costa viure', `<div class="ds-cats vi"><p class="vi-gran"><strong>${e(x.normal)}</strong> un mes normal</p>
+		<p class="vi-mes">I ${e(x.al_any / 12)} més si hi reparteixes el que pagues un cop l’any: ${e(x.normal + x.al_any / 12)}.</p>
+		<ul>${grups.map((g) => `<li><span>${esc(g.nom)}</span><b>${g.v < 0 ? '+' : ''}${e(Math.abs(g.v))}</b><span class="ds-barra"><i style="width:${(Math.max(0, g.v) / max) * 100}%"></i></span></li>`).join('')}</ul></div>`)}
+	${seccio('Menjar', `<div class="ds-cats vi"><p class="vi-gran"><strong>${e(mitjana(tot))}</strong> al mes</p><p class="vi-mes">${e(mitjana((m) => m.fora))} són fora de casa.</p>
+		<ol class="vi-menjar">${x.menjar.map((m) => `<li aria-label="${nom(m.mes)}: ${e(tot(m))}, fora ${e(m.fora)} i súper ${e(m.super)}"><b>${e(tot(m))}</b><span><i class="fora" style="height:${(m.fora / maxM) * 100}%"></i><i class="super" style="height:${(m.super / maxM) * 100}%"></i></span><small>${nom(m.mes).slice(0, 3)}</small></li>`).join('')}</ol>
+		<p class="vi-clau"><i class="fora"></i> Fora de casa <i class="super"></i> Súper</p></div>`)}`;
 }
 // el compte compartit amb la Núria, per sobre: què s'hi ha gastat el mes, qui hi ha posat què i en què se n'ha anat
 function compartitResum() {
