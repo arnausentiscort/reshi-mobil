@@ -1,0 +1,71 @@
+/* Despeses, mes a mes (30/12/2026), a l'ordinador i al mòbil. Violeta: el dia a dia. Ambre: el que no és de cada mes. */
+.gs { --gs-dia: #8f7dff; --gs-cosa: #c98500; --gs-super: #2fae68; display: grid; gap: var(--buit, 14px); min-width: 0; }
+:root[data-mode='clar'] .gs { --gs-dia: #5a48dc; --gs-cosa: #b86e00; --gs-super: #16803e; }
+.gs .sc { display: block; margin: 0; min-width: 0; padding: 16px var(--dins, 16px); border-radius: var(--r-vidre); background: var(--vidre); box-shadow: var(--vidre-ombra); }
+.gs .sc > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 0; margin: 0 0 8px; }
+.gs .sc h2 { margin: 0; padding: 0; }
+.gs ul, .gs ol, .gs p { margin: 0; padding: 0; list-style: none; }
+.gs .gs-sep { margin: 12px 4px 0; padding: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; color: var(--fort); }
+.gs .gs-sep small { margin-left: 6px; font-size: 15px; font-weight: 450; letter-spacing: 0; color: var(--text-2); }
+.gs-tot { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--fort); }
+.gs .gs-que { margin-bottom: 8px; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.gs-dues, .gs-dues > div { display: grid; align-content: start; gap: inherit; min-width: 0; }
+.gs-dues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gs-mesos { position: relative; display: flex; gap: 10px; }
+.gs-mesos button { flex: 1; display: grid; justify-items: center; gap: 7px; min-width: 0; padding: 10px 4px 9px; border: 0; border-radius: 16px; font: inherit; color: var(--text-2); background: none; cursor: pointer; }
+.gs-mesos button:hover { background: var(--tou); }
+.gs-mesos button.triat { background: var(--triat-fons); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gs-mesos b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fort); }
+.gs-mesos small { overflow: hidden; max-width: 100%; font-size: 14px; text-overflow: ellipsis; }
+.gs-mesos button.triat small { font-weight: 650; color: var(--fort); }
+.gs-barra { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: min(74px, 78%); height: 190px; }
+.gs-barra i { display: block; border-radius: 3px; }
+.gs-barra i:first-child { border-radius: 6px 6px 3px 3px; }
+.gs-barra::after { content: ''; position: absolute; left: -10px; right: -10px; bottom: var(--normal); border-top: 2px dashed var(--fort); }
+.gs i.gs-dia { background: var(--gs-dia); }
+.gs i.gs-coses { background: var(--gs-cosa); }
+.gs .gs-clau { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; font-size: 14px; color: var(--text-2); }
+.gs-clau span { display: inline-flex; align-items: center; gap: 7px; }
+.gs-clau i { flex: none; width: 11px; height: 11px; border-radius: 3.5px; }
+.gs-clau i.gs-ratlla { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed var(--fort); }
+.gs-clau i.gs-marca { width: 2.5px; height: 14px; border-radius: 2px; background: var(--fort); }
+.gs-fila { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 12px; width: 100%; min-height: 52px; padding: 9px 0; border: 0; text-align: left; font: inherit; color: var(--text); background: none; }
+button.gs-fila { padding-right: 26px; cursor: pointer; }
+.gs li + li > .gs-fila { border-top: 1px solid var(--linia); }
+.gs-nom { display: grid; gap: 1px; min-width: 0; }
+.gs-nom b { font-size: 16px; font-weight: 620; color: var(--fort); }
+.gs-nom small { font-size: 14px; color: var(--text-2); }
+.gs-grups .gs-nom { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.gs-nom small.gs-puja { font-weight: 650; color: var(--dolent); }
+.gs-v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fort); }
+.gs-linia { position: relative; grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--tou); }
+.gs-linia i { display: block; height: 100%; border-radius: 4px; background: var(--gs-dia); }
+.gs-linia em { position: absolute; top: -3px; bottom: -3px; width: 2.5px; margin-left: -1.25px; border-radius: 2px; background: var(--fort); }
+.gs-fletxa { position: absolute; right: 5px; top: 20px; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 200ms var(--surt); }
+[aria-expanded='true'] > .gs-fletxa { top: 24px; transform: rotate(225deg); }
+.gs .gs-pagaments { margin: 0 0 10px; padding: 4px 14px; border-radius: 14px; background: var(--tou); }
+.gs-pagaments li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 40px; font-size: 15px; }
+.gs-pagaments li + li { border-top: 1px solid var(--linia); }
+.gs-pagaments small { font-size: 14px; color: var(--text-2); }
+.gs-pagaments span { overflow-wrap: anywhere; }
+.gs-pagaments span small { margin-left: 7px; }
+.gs-pagaments b { font-weight: 620; font-variant-numeric: tabular-nums; }
+.gs-pagaments button { min-height: 32px; padding: 0; border: 0; font: 550 14px var(--lletra); color: var(--accent); background: none; cursor: pointer; }
+.gs-pagaments button:hover { text-decoration: underline; }
+.gs-parelles li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; font-size: 15px; color: var(--text-2); }
+.gs-parelles li + li { border-top: 1px solid var(--linia); }
+.gs-parelles b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text); }
+.gs .gs-gran { font-size: 17px; color: var(--text-2); }
+.gs-gran strong { font-size: 42px; font-weight: 700; letter-spacing: -0.03em; color: var(--fort); }
+.gs-menjar ol { display: flex; gap: 12px; }
+.gs-menjar li { flex: 1; display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.gs-menjar li b { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text); }
+.gs-menjar li > span { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: min(52px, 80%); height: 120px; }
+.gs-menjar li i { display: block; border-radius: 3px; }
+.gs-menjar li small { overflow: hidden; max-width: 100%; font-size: 14px; text-overflow: ellipsis; color: var(--text-2); }
+.gs-menjar li.triat small { font-weight: 700; color: var(--fort); }
+.gs i.gs-fora { background: var(--gs-dia); }
+.gs i.gs-super { background: var(--gs-super); }
+@media (max-width: 900px) { .gs-dues { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) { .gs-mesos { gap: 4px; } .gs-mesos b { font-size: 15.5px; } .gs-barra { height: 160px; } .gs-pagaments li { grid-template-columns: 38px minmax(0, 1fr) auto; } .gs-pagaments button { grid-column: 2 / -1; justify-self: start; } }
+@media (prefers-reduced-motion: reduce) { .gs-fletxa { transition: none; } }

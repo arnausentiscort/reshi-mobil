@@ -5,6 +5,8 @@
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
 import * as A from './avui.js';
 import {colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
+import {capGastos, cosGastos} from './gastos.js';
+import {capInversions, cosInversions, noticiesMeves} from './inversions.js';
 import {cosHtml, cosNoticia, resalta, fotoDe} from './noticia.js';
 import {capcalera, esc, icona, posarLaLlum, quiet} from './pantalla.js';
 import {iconaPlena} from './ples.js';
@@ -941,6 +943,8 @@ function vistaDespeses() {
 	const buida = {nom: 'Despeses', titol: 'On van els diners', frase: 'Dels extractes de Trade Republic i CaixaBank que importes a Reshi.'};
 	if (!estat.personal) return `${cap(buida)}${formCodi('Els teus diners', 'Posa el codi per veure’ls.')}`;
 	if (!estat.despeses?.meus || !Object.keys(estat.despeses.meus).length) return `${cap(buida)}<p class="buit">Encara no hi ha extractes importats.</p>`;
+	const v = estat.despeses.viure;
+	if (v?.detall) return `${cap({nom: 'Despeses', ...capGastos(v, estat.gsMes, estat.amagat)})}${cosGastos({v, mes: estat.gsMes, amagat: estat.amagat})}`;
 	const d = estat.despeses.meus;
 	const mes = mesDespeses();
 	const x = d[mes];
@@ -958,25 +962,7 @@ function vistaDespeses() {
 		titol: amagat ? `${al}, xifres amagades` : esAra ? `De moment, ${eur(x.despesa)} ${al.toLowerCase()}` : queda >= 0 ? `${al} vas guardar ${eur(queda)}` : `${al} te’n van faltar ${eur(-queda)}`,
 		frase: amagat ? 'L’ull de dalt les torna a ensenyar.' : dif != null ? `${esAra ? 'Has gastat' : 'Vas gastar'} ${eur(x.despesa)}, ${eur(Math.abs(dif))} ${dif > 0 ? 'més' : 'menys'} que la mitjana dels altres mesos.` : `Hi va entrar ${eur(x.ingressos)}.`,
 		perfil: {tipus: 'barres', que: 'El que has gastat cada mes', punts: mesos.map((m) => ({v: d[m].despesa, valor: amagat ? '•••' : eur(d[m].despesa), nota: `${nom(m)}${d[m].incomplet ? ', incomplet' : ''}`, triat: m === mes, dades: `data-mes-despeses="${m}"`})), eix: mesos.map((m, i) => ({x: (i + 0.5) / mesos.length, text: nom(m).slice(0, mesos.length > 8 ? 1 : 3)}))},
-	})}${costaViure()}${despesesMeves()}${compartitResum()}`;
-}
-// el que li costa un mes normal i el menjar de cada mes (despeses.viure, els mateixos números que a l'ordinador)
-function costaViure() {
-	const x = estat.despeses?.viure;
-	if (!x) return '';
-	const e = (v) => (estat.amagat ? '•••' : eur(v));
-	const nom = (m) => A.MESOS[Number(m.slice(5, 7)) - 1];
-	const grups = x.grups.filter((g) => Math.abs(g.v) >= 1);
-	const max = Math.max(...grups.map((g) => g.v), 1);
-	const tot = (m) => m.fora + m.super;
-	const maxM = Math.max(...x.menjar.map(tot), 1);
-	const mitjana = (f) => x.menjar.reduce((t, m) => t + f(m), 0) / x.menjar.length;
-	return `${seccio('El que em costa viure', `<div class="ds-cats vi"><p class="vi-gran"><strong>${e(x.normal)}</strong> un mes normal</p>
-		<p class="vi-mes">I ${e(x.al_any / 12)} més si hi reparteixes el que pagues un cop l’any: ${e(x.normal + x.al_any / 12)}.</p>
-		<ul>${grups.map((g) => `<li><span>${esc(g.nom)}</span><b>${g.v < 0 ? '+' : ''}${e(Math.abs(g.v))}</b><span class="ds-barra"><i style="width:${(Math.max(0, g.v) / max) * 100}%"></i></span></li>`).join('')}</ul></div>`)}
-	${seccio('Menjar', `<div class="ds-cats vi"><p class="vi-gran"><strong>${e(mitjana(tot))}</strong> al mes</p><p class="vi-mes">${e(mitjana((m) => m.fora))} són fora de casa.</p>
-		<ol class="vi-menjar">${x.menjar.map((m) => `<li aria-label="${nom(m.mes)}: ${e(tot(m))}, fora ${e(m.fora)} i súper ${e(m.super)}"><b>${e(tot(m))}</b><span><i class="fora" style="height:${(m.fora / maxM) * 100}%"></i><i class="super" style="height:${(m.super / maxM) * 100}%"></i></span><small>${nom(m.mes).slice(0, 3)}</small></li>`).join('')}</ol>
-		<p class="vi-clau"><i class="fora"></i> Fora de casa <i class="super"></i> Súper</p></div>`)}`;
+	})}${despesesMeves()}${compartitResum()}`;
 }
 // el compte compartit amb la Núria, per sobre: què s'hi ha gastat el mes, qui hi ha posat què i en què se n'ha anat
 function compartitResum() {
@@ -1464,7 +1450,15 @@ const diari = (xs) => {
 	const files = [...xs].reverse().map((x) => `<li><b>${dataBarra(x.data)}</b> ${esc(x.text)}</li>`);
 	return `<ol class="m-moviments">${files.slice(0, 2).join('')}</ol>${files.length > 2 ? `<details class="m-diari"><summary>${files.length - 2} entrades més</summary><ol class="m-moviments">${files.slice(2).join('')}</ol></details>` : ''}`;
 };
+// Inversions (30/12/2026): com van les seves, i prou (inversions.js, el mateix que a l'ordinador). El Mercat d'abans és darrere el botó
+function vistaInversions() {
+	const d = estat.diners;
+	return `${cap({nom: 'Inversions', ...capInversions(d.cartera, estat.amagat)})}
+	${cosInversions({d, targetes: estat.dades.edicio.targetes, quina: estat.ivQuina, amagat: estat.amagat, foto: fotoDe})}
+	<button type="button" class="act-mes-boto iv-mes" data-mercat-sencer>Tot el mercat</button>`;
+}
 function vistaMercat() {
+	if (estat.diners?.cartera && !estat.mercatSencer) return vistaInversions();
 	const m = estat.dades.mercat;
 	const s = estat.dades.setmana;
 	const c = estat.dades.cartera_prova;
@@ -1854,6 +1848,7 @@ const fondre = (fes) => {
 // canviar de pantalla: a dalt de tot i amb l'entrada animada (només aquí: en tocar un botó de dins, la pàgina no torna a entrar)
 function anar(vista, part) {
 	estat.vista = vista;
+	estat.mercatSencer = part === 'setmana';
 	if (part) estat.vistaMercat = part;
 	refreshLlegides();
 	const app = document.getElementById('app');
@@ -1877,7 +1872,7 @@ function pintar() {
 		app.innerHTML = `<main class="pantalla"><p class="buit carregant">Carregant…</p></main>`;
 		return;
 	}
-	const TECLES = [['avui', 'casa', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Mercat'], ['despeses', 'cartera', 'Despeses']];
+	const TECLES = [['avui', 'casa', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Inversions'], ['despeses', 'cartera', 'Despeses']];
 	const n = noves();
 	app.innerHTML = `
 	<main class="pantalla v-${estat.vista}">${{avui: vistaAvui, activitat: vistaActivitat, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina, iphone: vistaIphone}[estat.vista]()}</main>
@@ -1952,6 +1947,28 @@ document.addEventListener('click', (ev) => {
 		estat.perBotiga = b.dataset.perBotiga === '1';
 		guardat.posar('reshi-per-botiga', estat.perBotiga);
 		pintar();
+		return;
+	}
+	if (b.dataset.gsMes) {
+		estat.gsMes = b.dataset.gsMes;
+		pintar();
+		return;
+	}
+	if (b.dataset.ivQuina) {
+		estat.ivQuina = b.dataset.ivQuina;
+		pintar();
+		if (b.hasAttribute('data-iv-dalt')) window.scrollTo({top: 0, behavior: 'smooth'});
+		return;
+	}
+	if (b.dataset.ivNoticia) {
+		estat.lectorIds = noticiesMeves(estat.dades.edicio.targetes, estat.diners.cartera).map((t) => t.id);
+		obrirLector(Math.max(0, estat.lectorIds.indexOf(b.dataset.ivNoticia)));
+		return;
+	}
+	if (b.hasAttribute('data-mercat-sencer')) {
+		estat.mercatSencer = true;
+		pintar();
+		window.scrollTo(0, 0);
 		return;
 	}
 	if (b.dataset.part && !b.dataset.vista) {

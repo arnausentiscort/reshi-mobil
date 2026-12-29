@@ -365,22 +365,3 @@ p.act-peu, .sc > p, .m-peu { padding-inline: 6px; }
 .prt-foto-n { position: relative; display: grid; place-content: center; aspect-ratio: 16 / 10; overflow: hidden; color: var(--text-3); background: var(--tou); }
 .prt-foto-n img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .prt-noticia > span:last-child { margin: 10px 12px 12px; font-size: 14.5px; font-weight: 630; line-height: 1.28; letter-spacing: -0.012em; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-
-/* Despeses: «El que em costa viure» i el menjar (els mateixos colors que a l'ordinador) */
-.vi { --vi-super: #2fae68; --vi-fora: #8f7dff; padding-top: 14px; padding-bottom: 14px; }
-:root[data-mode='clar'] .vi { --vi-super: #16803e; --vi-fora: #5a48dc; }
-.vi ul, .vi ol, .vi p { margin: 0; padding: 0; list-style: none; }
-.vi .vi-gran { font-size: 16px; color: var(--text-2); }
-.vi-gran strong { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; color: var(--fort); }
-.vi .vi-mes { margin: 2px 0 10px; font-size: 15px; line-height: 1.4; color: var(--text-2); }
-.vi ol.vi-menjar { display: flex; gap: 10px; }
-.vi ol.vi-menjar li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; }
-.vi-menjar span { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: 100%; max-width: 52px; height: 150px; }
-.vi-menjar span i { display: block; }
-.vi-menjar i.fora { border-radius: 4px 4px 0 0; }
-.vi-menjar small { font-size: 14px; color: var(--text-2); }
-.vi i.fora { background: var(--vi-fora); }
-.vi i.super { background: var(--vi-super); }
-.vi .vi-clau { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 14px; color: var(--text-2); }
-.vi-clau i { width: 10px; height: 10px; border-radius: 3px; }
-.vi-clau i.super { margin-left: 12px; }

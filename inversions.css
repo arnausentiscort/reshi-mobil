@@ -77,3 +77,30 @@
 .v-mercat .iv .sc { padding: 16px var(--dins, 16px); border-radius: var(--r-vidre); background: var(--vidre); box-shadow: var(--vidre-ombra); }
 .v-mercat .iv-posicions { gap: 14px; }
 .v-mercat .iv { margin-top: 4px; }
+/* el preu, amb les seves compres marcades */
+.iv-mitja { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--text-2); pointer-events: none; }
+.iv-mitja small { position: absolute; left: 0; bottom: 4px; padding: 2px 8px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--fort); background: var(--elevat-2); }
+.iv-punt { position: absolute; width: 16px; height: 16px; margin: 0 0 -8px -8px; border-radius: 50%; border: 3px solid var(--elevat-2); background: var(--iv-msci); box-shadow: 0 0 0 1.5px var(--fort); pointer-events: none; }
+.iv-punt.iv-btc { background: var(--iv-btc); }
+.iv-punt b { position: absolute; left: 50%; bottom: 17px; padding: 2px 8px; border-radius: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--fort); background: var(--elevat-2); transform: translateX(-50%); }
+.iv-punt[data-costat='esquerra'] b { left: auto; right: -4px; transform: none; }
+.iv-punt[data-costat='dreta'] b { left: -4px; transform: none; }
+.iv i.iv-punt-clau { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--fort); }
+.iv .iv-llista { margin-top: 12px; }
+.iv .iv-llista li { display: grid; grid-template-columns: minmax(0, 1.5fr) 1fr 1.6fr 76px; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linia); font-size: 15px; color: var(--text-2); }
+.iv-llista b, .iv-llista em { font-style: normal; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+.iv-llista b { color: var(--fort); }
+.iv-llista span { font-variant-numeric: tabular-nums; }
+.iv-llista span:first-child { color: var(--text); }
+.iv-llista span:nth-of-type(2) { text-align: right; }
+.iv-llista small { margin-left: 8px; font-size: 14px; color: var(--text-2); }
+.iv .iv-llista .iv-total { border-top: 2px solid var(--vora-forta); font-weight: 650; }
+.iv-llista .iv-total span { color: var(--fort); }
+.iv .iv-nota { margin-top: 6px; font-size: 14px; color: var(--text-2); }
+.iv-veure { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 0; border: 0; border-top: 1px solid var(--linia); font: 600 15px var(--lletra); color: var(--accent); background: none; cursor: pointer; }
+@media (max-width: 700px) {
+	.iv-mitja small { display: none; }
+	.iv .iv-llista li { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; }
+	.iv-llista small { display: block; margin: 0; }
+	.iv-llista li span:nth-of-type(2) { grid-row: 2; text-align: left; }
+}
