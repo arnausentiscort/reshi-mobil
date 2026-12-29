@@ -17,15 +17,16 @@ const SEMBLANT = 30; // per sota d'això, és el mateix que un mes normal
 // un mes normal: la nòmina, el que costa viure (amb la part de les coses que no són de cada mes) i el que sobra
 const normal = (v) => {
 	const viure = v.normal + v.al_any / 12;
-	return {viure, sobra: v.flux.nomina - viure};
+	const entra = v.flux.sou?.mes ?? v.flux.nomina; // amb el sou apuntat, les pagues extres hi van repartides
+	return {entra, viure, sobra: entra - viure};
 };
 
 export function capGastos(v, mes, amagat, vista = 'mes') {
 	const m = triat(v, mes);
 	const e = euros(amagat);
 	if (vista === 'general' && v.flux) {
-		const {viure, sobra} = normal(v);
-		return {titol: sobra >= 0 ? `Un mes normal et sobren ${e(sobra)}` : `Un mes normal te’n falten ${e(-sobra)}`, frase: `Entren ${e(v.flux.nomina)} de nòmina i viure et costa ${e(viure)}.`};
+		const {entra, viure, sobra} = normal(v);
+		return {titol: sobra >= 0 ? `Un mes normal et sobren ${e(sobra)}` : `Un mes normal te’n falten ${e(-sobra)}`, frase: `Entren ${e(entra)}${v.flux.sou ? ' al mes, amb les pagues extres repartides,' : ' de nòmina'} i viure et costa ${e(viure)}.`};
 	}
 	const coses = m.total - m.dia_a_dia;
 	const dif = m.dia_a_dia - v.normal;
@@ -153,7 +154,12 @@ function siInverteixo(v, e, inv) {
 	const mesos = queda < 0 ? Math.floor(f.estalvis / -queda) : null;
 	return `<section class="sc"><header><h2>Un mes normal</h2></header>
 	<ul class="gs-parts">
-		${fila('gs-entra', 'Entra la nòmina', e(f.nomina), 'Sense pagues extres ni el que t’envien')}
+		${
+			f.sou
+				? `${fila('gs-entra', 'Entra la nòmina', e(f.sou.nomina), `Amb l’IRPF sencer, un ${f.sou.irpf.toLocaleString('ca-ES')} %. Ara encara en cobres ${e(f.nomina)}`)}
+		${fila('gs-entra', 'Les pagues extres', e(f.sou.mes - f.sou.nomina), `${f.sou.pagues - 12} a l’any, repartides entre els dotze mesos`)}`
+				: fila('gs-entra', 'Entra la nòmina', e(f.nomina), 'Sense pagues extres ni el que t’envien')
+		}
 		${fila('gs-dia', 'Et costa viure', e(viure), `${e(v.normal)} del dia a dia i ${e(v.al_any / 12)} per a les coses que no són de cada mes`)}
 		${fila('gs-guarda', sobra >= 0 ? 'Et sobren' : 'Te’n falten', e(Math.abs(sobra)))}
 	</ul>
@@ -161,7 +167,7 @@ function siInverteixo(v, e, inv) {
 	<div class="gs-tria" role="group" aria-label="Quant inverteixes cada mes">${tria.map((q) => `<button type="button" data-gs-inv="${q}" class="${q === x ? 'triat' : ''}" aria-pressed="${q === x}">${xifra(q)}${q === f.pla ? '<small>ara</small>' : ''}</button>`).join('')}</div>
 	<p class="gs-resultat"><strong>${queda >= 0 ? `Guardes ${e(queda)} al mes` : `Et falten ${e(-queda)} al mes`}</strong>
 	${queda >= 0 ? `En un any, els ${e(f.estalvis)} que tens a Trade Republic serien ${e(any)}.` : `Surten dels ${e(f.estalvis)} que tens a Trade Republic. ${mesos > 36 ? `En un any en quedarien ${e(any)}.` : `${mesos > 12 ? `En un any en quedarien ${e(any)}, i` : 'A aquest ritme'} s’acabarien d’aquí a ${mesos} ${mesos === 1 ? 'mes' : 'mesos'}.`}`}</p>
-	<p class="gs-que">${sobra > 0 ? `Fins a ${e(sobra)} al mes no toques els estalvis. ` : ''}És un càlcul amb el que has cobrat i gastat aquests mesos, no un consell.</p></section>`;
+	<p class="gs-que">${sobra > 0 ? `Fins a ${e(sobra)} al mes no toques els estalvis. ` : ''}${f.sou ? 'El sou net és una estimació a partir del brut' : 'És un càlcul amb el que has cobrat i gastat aquests mesos'}, no un consell.</p></section>`;
 }
 
 // tots els mesos de costat: el que va entrar i, al costat, el que va sortir
