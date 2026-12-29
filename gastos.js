@@ -40,12 +40,12 @@ function barres(v, m, e) {
 	<p class="gs-clau"><span><i class="gs-dia"></i>El dia a dia</span><span><i class="gs-coses"></i>Coses que no pagues cada mes</span><span><i class="gs-ratlla"></i>Un mes normal, ${e(v.normal)}</span></p>`;
 }
 
-// el banc ho escriu tot en majúscules: «BON AREA PASSEIG» → «Bon Area Passeig» (les sigles curtes, com IKEA o K10, es queden)
+// el banc ho escriu tot en majúscules: «BAR EXEMPLE» → «Bar Exemple» (les sigles curtes, com IKEA o K10, es queden)
 const net = (brut, n = brut.replace(/^SUMUP \*/i, '')) => (/[a-zà-ú]{2}/.test(n) ? n : n.replace(/\p{L}{5,}|(?<=\s)\p{L}{2,4}(?=\s|$)|^\p{L}{2,4}(?=\s)/gu, (x) => x[0] + x.slice(1).toLowerCase()));
 
 const pagament = (p, e, boto) => `<li><small>${Number(p.data.slice(8))}/${Number(p.data.slice(5, 7))}</small><span>${esc(net(p.nom))}${p.meitat ? '<small>la teva meitat</small>' : ''}</span><b>${e(-p.import, 2)}</b>${boto && p.id ? `<button type="button" data-gs-puntual="${esc(p.id)}" data-si="${p.puntual ? '' : '1'}">${p.puntual ? 'És de cada mes' : 'No és de cada mes'}</button>` : ''}</li>`;
 
-// al mòbil, els pagaments junts per lloc: «La Pasion Bcn, 14 cops». A l'ordinador van d'un en un, que s'hi poden canviar
+// al mòbil, els pagaments junts per lloc: «Forn Exemple, 3 cops». A l'ordinador van d'un en un, que s'hi poden canviar
 function pagaments(movs, e) {
 	if (movs[0]?.id) return `<ul class="gs-pagaments">${movs.map((p) => pagament(p, e, true)).join('')}</ul>`;
 	const llocs = new Map();
