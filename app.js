@@ -5,6 +5,7 @@
 // gimnàs, amb #gimnas=1): es desen aquí i van a Reshi per la bústia.
 import * as A from './avui.js';
 import {colorDe, colorVariacio, compresDe, compresSobre, fetsDe, marquesSobre, perActiu, squarify} from './grafics.js';
+import {NOMS_DIA, aLloc, camiDe, perDies} from './cami.js';
 import {capGastos, cosGastos} from './gastos.js';
 import {capInversions, cosInversions, noticiesMeves} from './inversions.js';
 import {cosHtml, cosNoticia, resalta, fotoDe} from './noticia.js';
@@ -121,6 +122,8 @@ const refreshLlegides = () => (estat.llegidesAbans = new Set(estat.vistes));
 const aplicar = (obert) => {
 	estat.personal = obert?.noticies ?? obert;
 	estat.idees = obert?.idees ?? null; // les idees que ja té Reshi
+	estat.posts = obert?.posts ?? []; // els posts d'Instagram per revisar, amb la imatge
+	estat.fet = obert?.fet ?? null; // quan es van passar les dades al mòbil
 	estat.fotosInici = obert?.fotos_inici ?? null; // les fotos de la portada on surt gent o casa seva
 	estat.projectes = obert?.projectes ?? null; // la nota de cada projecte de la vitrina (què ha fet, què falta)
 	estat.diners = obert?.diners ?? null; // els seus diners de debò
@@ -354,15 +357,11 @@ window.addEventListener('online', () => enviarAviat(0));
 
 // --- Activitat: els passos de cada dia i el gimnàs (el mateix que la pàgina Activitat de Reshi, en petit) ---
 const OBJECTIUS = {passos: 10000, gimnas: 2, pantalla: 60};
-// De moment, el gimnàs i el temps de pantalla van amagats: sense rellotge, l'Arnau no els vol apuntar des del mòbil. Les
-// dreceres i les dades hi són igual; per tornar-los a ensenyar, posa-ho a true.
-const AMB_GIMNAS = false;
-// i, de moment, tota l'Activitat amagada (la pestanya i el bloc de l'Avui). Els passos que envien les dreceres es continuen
-// desant; per tornar-la a ensenyar, posa-ho a true.
-const AMB_ACTIVITAT = false;
+// El gimnàs i el temps de pantalla ja no hi són (sense rellotge no els vol apuntar); si hi han de tornar, són a git, abans del 31/12/2026.
+// l'Activitat: una placa a l'Avui i la pàgina sencera (31/12/2026: els passos ja arriben sols, amb l'app de l'iPhone)
+const AMB_ACTIVITAT = true;
 // les idees (la caixa d'apuntar-ne i la vista) i les etiquetes d'estat de la vitrina no es mostren: no és per ensenyar (ESTIL.md)
 const AMB_IDEES = false;
-const AMB_PANTALLA = false;
 const diaDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const avui = () => diaDe(A.ara());
 const mil = (x) => Math.round(x).toLocaleString('ca-ES');
@@ -471,105 +470,63 @@ function dadesActivitat() {
 	for (const a of estat.activitat) dies[a.dia] = {...dies[a.dia], ...(a.passos != null && {passos: a.passos}), ...(a.gimnas != null && {gimnas: a.gimnas}), ...(a.pantalla && {pantalla: a.pantalla})};
 	return {dies, objectius: {...OBJECTIUS, ...r?.objectius}, partits: new Set((r?.partits ?? []).map((x) => x.data))};
 }
-// el temps de pantalla de l'últim dia que n'hi ha (avui o ahir): xarxes i jocs, contra el límit
-function pantallaFitxa(dies, limit) {
-	const ara = new Date();
-	const quin = [avui(), diaDe(new Date(ara.getFullYear(), ara.getMonth(), ara.getDate() - 1))].find((d) => dies[d]?.pantalla);
-	if (!quin) return '';
-	const {xarxes = 0, jocs = 0} = dies[quin].pantalla;
-	const total = xarxes + jocs;
-	const max = Math.max(limit, total);
-	return `<div class="act-pantalla ${total > limit ? 'passat' : ''}">
-		<span class="act-pantalla-cap"><small>Pantalla ${quin === avui() ? 'avui' : 'ahir'}</small><b>${temps(total)}</b><small>${total > limit ? `${temps(total - limit)} més del límit` : `límit ${temps(limit)}`}</small></span>
-		<span class="act-pantalla-barra" role="img" aria-label="Xarxes ${temps(xarxes)}, jocs ${temps(jocs)}"><i class="xarxes" style="width:${(xarxes / max) * 100}%"></i><i class="jocs" style="width:${(jocs / max) * 100}%"></i><em style="left:${(limit / max) * 100}%"></em></span>
-		<span class="act-pantalla-llegenda"><span><i class="xarxes"></i>Xarxes ${temps(xarxes)}</span><span><i class="jocs"></i>Jocs ${temps(jocs)}</span></span>
-	</div>`;
-}
 // --- les pestanyes Avui i Activitat: el resum de l'Arnau i la seva activitat sencera ---
 const sumarDies = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const dilluns = (d) => sumarDies(d, -((d.getDay() + 6) % 7));
-const setmanaDe = (d) => [...Array(7)].map((_, i) => diaDe(sumarDies(dilluns(d), i)));
 const ahir = () => diaDe(sumarDies(new Date(), -1));
-// els passos que toca ensenyar: els d'avui si ja hi són; si no (la drecera va a les 23:00), els d'ahir
+// l'últim dia que en sabem els passos, i com dir-ho
 const passosRecents = (dies) => {
-	const d = dies[avui()]?.passos != null ? avui() : ahir();
-	return {d, quan: d === avui() ? 'Avui' : 'Ahir', passos: dies[d]?.passos};
+	const d = Object.keys(dies).filter((x) => dies[x].passos != null && x <= avui()).sort().at(-1);
+	return {d, quan: !d ? '' : d === avui() ? 'avui' : d === ahir() ? 'ahir' : DIES[dia(d).getDay()] + ` ${dia(d).getDate()}`, passos: dies[d]?.passos};
 };
-const totalPantalla = (p) => (p ? (p.xarxes ?? 0) + (p.jocs ?? 0) : null);
 const mitjana = (llista) => (llista.length ? llista.reduce((t, x) => t + x, 0) / llista.length : null);
-const milers = (x) => `${(x / 1000).toLocaleString('ca-ES', {maximumFractionDigits: x >= 10000 ? 0 : 1})}k`;
-// setmanes seguides complint l'objectiu de gimnàs; la d'ara, si encara no l'ha complert, no trenca la ratxa
-function ratxaGimnas(dies, objectiu) {
-	const primer = Object.keys(dies).sort()[0];
-	if (!primer) return 0;
-	let ratxa = 0;
-	for (let d = dilluns(new Date()), ara = true; diaDe(sumarDies(d, 6)) >= primer; d = sumarDies(d, -7), ara = false) {
-		if (setmanaDe(d).filter((x) => dies[x]?.gimnas).length >= objectiu) ratxa++;
-		else if (!ara) break;
-	}
-	return ratxa;
+// els passos del mes que es mira, dia a dia, i el camí que fan
+function mesPassos(dies) {
+	const u = dia(passosRecents(dies).d ?? avui()); // el dia 1, fins que arriba el primer pas, el mes passat
+	const primer = new Date(u.getFullYear(), u.getMonth() + estat.mesAct, 1);
+	const n = new Date(primer.getFullYear(), primer.getMonth() + 1, 0).getDate();
+	const delMes = [...Array(n)].map((_, i) => diaDe(new Date(primer.getFullYear(), primer.getMonth(), i + 1)));
+	const amb = delMes.filter((d) => dies[d]?.passos != null);
+	const total = amb.reduce((t, d) => t + dies[d].passos, 0);
+	return {primer, delMes, amb, total, acabat: diaDe(primer).slice(0, 7) < avui().slice(0, 7), nom: MESOS_LLARGS[primer.getMonth()]};
 }
-
-// el cor de l'activitat: l'anell dels passos, el botó del gimnàs i el temps de pantalla
-function activitatGran({dies, objectius}) {
-	const {quan, passos} = passosRecents(dies);
-	const pc = passos != null ? Math.min(1, passos / objectius.passos) : 0;
-	const R = 52;
-	const L = 2 * Math.PI * R;
-	const gimnasAvui = !!dies[avui()]?.gimnas;
-	return `<div class="act-cap gran">
-			<div class="act-anell-gran">
-				<svg class="act-anell" viewBox="0 0 120 120" role="img" aria-label="${Math.round(pc * 100)} % de l’objectiu"><circle cx="60" cy="60" r="${R}"/>${pc > 0 ? `<circle class="ple" cx="60" cy="60" r="${R}" stroke-dasharray="${(pc * L).toFixed(1)} ${L.toFixed(1)}"/>` : ''}</svg>
-				<span><small>${quan}</small><b>${passos != null ? mil(passos) : '—'}</b><small>${passos != null ? `${Math.round(pc * 100)} % de ${mil(objectius.passos)}` : 'encara no han arribat'}</small></span>
-			</div>
-			${AMB_GIMNAS ? `<button type="button" class="act-gimnas gran" data-gimnas aria-pressed="${gimnasAvui}">${icona('pesa', 26)}<b>${gimnasAvui ? 'Gimnàs fet' : 'He anat al gimnàs'}</b><small>${gimnasAvui ? 'toca per treure-ho' : 'un toc i queda apuntat'}</small></button>` : ''}
-		</div>
-		${AMB_PANTALLA ? pantallaFitxa(dies, objectius.pantalla) : ''}`;
+const fraseCami = (m) => {
+	const c = camiDe(m.total);
+	return c.lloc ? `${m.acabat ? 'Hauries arribat' : 'Ja series'} ${aLloc(c.lloc)}` : 'De camí a Tarragona';
+};
+// la placa de l'Avui: els passos de l'últim dia i fins on hauria arribat aquest mes
+function activitatAvui() {
+	const {dies, objectius} = dadesActivitat();
+	const r = passosRecents(dies);
+	if (r.passos == null) return '';
+	const m = mesPassos(dies);
+	const max = Math.max(objectius.passos, ...m.amb.map((d) => dies[d].passos));
+	return `<button type="button" class="prt-p act-placa" data-vista="activitat"><span><small>Passos, ${r.quan}</small><strong class="prt-n">${mil(r.passos)}</strong><span class="prt-s">${fraseCami(m)}</span></span>
+		<span class="act-mini" aria-hidden="true">${m.delMes.map((d) => `<i class="${d === r.d ? 'ara' : ''}" style="height:${dies[d]?.passos ? Math.max(6, (dies[d].passos / max) * 100) : 0}%"></i>`).join('')}</span></button>`;
 }
-// la setmana en barres: passos (en daurat els dies de gimnàs, l'escut els partits)
-function barresSetmana({dies, objectius, partits}, gran = false) {
-	const setmana = setmanaDe(new Date());
-	const max = Math.max(objectius.passos * 1.2, ...setmana.map((d) => dies[d]?.passos ?? 0));
-	return `<ol class="act-setmana ${gran ? 'gran' : ''}">${setmana
-		.map((d) => {
-			const x = dies[d] ?? {};
-			return `<li class="${x.gimnas ? 'gimnas' : ''} ${d === avui() ? 'avui' : ''} ${x.passos >= objectius.passos ? 'complert' : ''}">${gran ? `<b class="act-num">${x.passos != null ? milers(x.passos) : ''}</b>` : ''}<span class="act-barra">${gran ? `<em class="act-meta" style="bottom:${(objectius.passos / max) * 100}%"></em>` : ''}<i style="height:${x.passos ? Math.max(4, (x.passos / max) * 100) : 0}%"></i></span>
-			<small>${DIES_CURTS[dia(d).getDay()].slice(0, 2)}</small>${partits.has(d) ? `<em class="act-partit" title="Partit del Real Tiesada">${icona('escut', 10)}</em>` : ''}</li>`;
-		})
-		.join('')}</ol>`;
+function camiHtml(m) {
+	const c = camiDe(m.total);
+	const x = (i) => `${((i + 0.5) / 5) * 100}%`;
+	return seccio(`Si l’1 ${m.nom} haguessis sortit de Reus`, `<div class="placa"><p class="ac-arribat"><b>${fraseCami(m)}</b><small>${mil(c.km)} km a peu${c.seguent ? `, i ${m.acabat ? 'te’n van faltar' : 'te’n falten'} ${mil(c.falten)} per arribar ${esc(aLloc(c.seguent[0]))}` : ''}.</small></p>
+		<div class="ac-cami" aria-hidden="true"><i style="left:${x(0)};right:10%"></i><i class="fet" style="left:${x(0)};width:${(c.aqui / 5) * 100}%"></i>
+			${c.parades.map(([nom, k], i) => `<span class="${k <= c.km ? 'passada' : ''}" style="left:${x(i)}"><i></i><b>${esc(nom)}</b><small>${k} km</small></span>`).join('')}<em style="left:${x(c.aqui)}"></em></div>
+		<p class="act-peu">Per la costa, comptant 72 cm per pas: és aproximat.</p></div>`);
 }
-// el temps de pantalla de la setmana: xarxes i jocs apilats, amb la ratlla del límit
-function pantallaSetmana({dies, objectius}) {
-	const setmana = setmanaDe(new Date());
-	const limit = objectius.pantalla;
-	const max = Math.max(limit * 1.3, ...setmana.map((d) => totalPantalla(dies[d]?.pantalla) ?? 0));
-	const ara = mitjana(setmana.map((d) => totalPantalla(dies[d]?.pantalla)).filter((x) => x != null));
-	const abans = mitjana(setmanaDe(sumarDies(new Date(), -7)).map((d) => totalPantalla(dies[d]?.pantalla)).filter((x) => x != null));
-	if (ara == null && abans == null) return `<p class="act-peu">Encara no hi ha temps de pantalla: arribarà amb la drecera de la nit, quan les automatitzacions de les apps estiguin muntades.</p>`;
-	return `<ol class="act-setmana gran pantalla">${setmana
-		.map((d) => {
-			const p = dies[d]?.pantalla;
-			const t = totalPantalla(p);
-			return `<li class="${d === avui() ? 'avui' : ''} ${t > limit ? 'passat' : ''}"><b class="act-num">${t != null ? (t >= 60 ? `${Math.floor(t / 60)}h${String(t % 60).padStart(2, '0')}` : `${t}′`) : ''}</b><span class="act-barra"><em class="act-meta" style="bottom:${(limit / max) * 100}%"></em><span class="act-pila" style="height:${t ? (t / max) * 100 : 0}%"><i class="jocs" style="flex-grow:${p?.jocs ?? 0}"></i><i class="xarxes" style="flex-grow:${p?.xarxes ?? 0}"></i></span></span><small>${DIES_CURTS[dia(d).getDay()].slice(0, 2)}</small></li>`;
-		})
-		.join('')}</ol>
-		<p class="act-peu">${ara != null ? `<b>${temps(Math.round(ara))}</b> al dia de mitjana` : 'Aquesta setmana encara res'}${ara != null && abans != null ? ` · ${Math.abs(ara - abans) < 1 ? 'igual que' : `${temps(Math.round(Math.abs(ara - abans)))} ${ara < abans ? 'menys' : 'més'} que`} la setmana passada` : ''} · límit ${temps(limit)}</p>`;
+function perDiesHtml(dies) {
+	const r = perDies(dies, avui());
+	if (!r) return '';
+	return seccio(`Camines més els ${NOMS_DIA[r.mes.k]}`, `<div class="placa"><ul class="ac-per-dies">${r.files.map((f) => `<li class="${f.k === r.mes.k ? 'guanya' : ''}"><span>${NOMS_DIA[f.k][0].toUpperCase()}${NOMS_DIA[f.k].slice(1)}</span><i><b style="width:${r.mes.v ? (f.v / r.mes.v) * 100 : 0}%"></b></i><small>${mil(f.v)}</small></li>`).join('')}</ul>
+		<p class="act-peu">La mitjana de ${r.n} dies. On menys, els ${NOMS_DIA[r.menys.k]}.</p></div>`);
 }
 // el mes en quadrets, com els de GitHub: més color, més passos; vora daurada, gimnàs; punt vermell, partit
 const NOMS_MESOS = ['Gener', 'Febrer', 'Març', 'Abril', 'Maig', 'Juny', 'Juliol', 'Agost', 'Setembre', 'Octubre', 'Novembre', 'Desembre'];
 function mesQuadrets({dies, objectius, partits}) {
-	const ara = new Date();
-	const primer = new Date(ara.getFullYear(), ara.getMonth() + estat.mesAct, 1);
-	const n = new Date(primer.getFullYear(), primer.getMonth() + 1, 0).getDate();
-	const delMes = [...Array(n)].map((_, i) => diaDe(new Date(primer.getFullYear(), primer.getMonth(), i + 1)));
+	const {primer, delMes} = mesPassos(dies);
 	const nivell = (p) => (p == null ? 'n0' : p >= objectius.passos ? 'n4' : p >= objectius.passos * 0.75 ? 'n3' : p >= objectius.passos * 0.5 ? 'n2' : 'n1');
-	const m = mitjana(delMes.map((d) => dies[d]?.passos).filter((x) => x != null));
-	const gimnasos = delMes.filter((d) => dies[d]?.gimnas).length;
-	return `<div class="act-mes-cap"><button type="button" class="rodo-petit" data-mes="-1" aria-label="Mes anterior">${icona('enrere', 16)}</button><b>${NOMS_MESOS[primer.getMonth()]}${primer.getFullYear() !== ara.getFullYear() ? ` ${primer.getFullYear()}` : ''}</b><button type="button" class="rodo-petit" data-mes="1" ${estat.mesAct >= 0 ? 'disabled' : ''} aria-label="Mes següent">${icona('endavant', 16)}</button></div>
+	return `<div class="act-mes-cap"><button type="button" class="rodo-petit" data-mes="-1" aria-label="Mes anterior">${icona('enrere', 16)}</button><b>${NOMS_MESOS[primer.getMonth()]}${primer.getFullYear() !== new Date().getFullYear() ? ` ${primer.getFullYear()}` : ''}</b><button type="button" class="rodo-petit" data-mes="1" ${estat.mesAct >= 0 ? 'disabled' : ''} aria-label="Mes següent">${icona('endavant', 16)}</button></div>
 		<div class="act-quadrets">${['dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'].map((x) => `<small>${x}</small>`).join('')}${'<span></span>'.repeat((primer.getDay() + 6) % 7)}${delMes
 			.map((d) => `<span class="q ${nivell(dies[d]?.passos)} ${dies[d]?.gimnas ? 'gimnas' : ''} ${d === avui() ? 'avui' : ''} ${d > avui() ? 'futur' : ''}">${Number(d.slice(8))}${partits.has(d) ? '<i></i>' : ''}</span>`)
 			.join('')}</div>
-		<p class="act-peu">${m != null ? `<b>${mil(m)}</b> passos al dia de mitjana` : 'Aquest mes no hi ha passos'} ${AMB_GIMNAS ? ` · <b>${gimnasos}</b> ${gimnasos === 1 ? 'dia' : 'dies'} de gimnàs` : ''}</p>`;
+		`;
 }
 
 // una fila de la llista curta de l'Avui: què és, una línia de detall i la xifra
@@ -690,6 +647,41 @@ function importa() {
 		tinc: [...(d?.inversions ?? []).map((i) => i.id), ...(d?.cripto ?? []).map(simbol)],
 	});
 }
+// el que l'espera a ell dels projectes: tres, de mena diferent (web_mobil.py)
+function esperenAvui() {
+	const xs = estat.resum?.esperen ?? [];
+	if (!xs.length) return '';
+	return seccio('T’esperen a tu', `<div class="s-llista t-esperen">${xs.map((p) => `<button type="button" class="s-fila" data-projecte="${esc(p.id)}" ${estat.projectes?.[p.id] ? '' : 'disabled'}><span class="s-fila-text"><small>${esc(p.que)}, ${esc(p.titol)}</small><b>${esc(net(p.pendent))}</b></span>${icona('endavant', 15)}</button>`).join('')}</div>`, estat.resum.n_esperen > xs.length ? `3 de ${estat.resum.n_esperen}` : '');
+}
+// --- Instagram: el post que toca, per mirar-lo i penjar-lo des d'aquí mateix (la imatge i el text). Reshi no publica res ---
+const postsVius = () => (estat.posts ?? []).filter((p) => p.quan.slice(0, 10) >= avui());
+const horaPost = (p) => (p.quan.length > 10 && p.quan.slice(11, 16) !== '00:00' ? `, a les ${p.quan.slice(11, 16)}` : '');
+// les 00:00 de demà són, per a ell, aquesta mitjanit
+const perA = (p) => { if (p.quan.slice(11, 16) === '00:00' && quanEs(p.quan) === 'Demà') return 'Per aquesta mitjanit'; const q = quanEs(p.quan); return `${q === 'Avui' ? 'Per avui' : q === 'Demà' ? 'Per demà' : `Per al ${q}`}${horaPost(p)}`; };
+function instaAvui() {
+	return postsVius().slice(0, 1).map((p) => `<button type="button" class="prt-p ig-placa" data-post="${esc(p.id)}">${p.imatges[0] ? `<img src="${p.imatges[0]}" alt="">` : ''}<span><small>Instagram, ${perA(p).toLowerCase()}</small><b>${esc(p.titol)}</b><em>${p.aprovat ? 'Aprovat. Falta penjar-lo.' : 'Mira’l abans que surti.'}</em></span>${icona('endavant', 16)}</button>`).join('');
+}
+function vistaPost() {
+	const p = postsVius().find((x) => x.id === estat.post) ?? postsVius()[0];
+	if (!p) return `${cap({nom: 'Instagram', titol: 'No hi ha cap post per revisar'})}`;
+	const n = p.imatges.length;
+	return `${cap({nom: 'Instagram del Real Tiesada', titol: p.titol, frase: `${perA(p)}.${p.aprovat ? ' Ja l’has aprovat.' : ''}`})}
+	<article class="ig-mobil"><header><i>${iconaPlena('escut', 18)}</i><b>realtiesada</b></header>
+		<div class="ig-pistes">${n ? p.imatges.map((src, i) => `<img src="${src}" alt="${esc(p.titol)}${n > 1 ? ` (${i + 1} de ${n})` : ''}">`).join('') : '<p>Encara no té imatge</p>'}</div>
+		<p><b>realtiesada</b> ${esc(p.caption || 'Encara no hi ha text.')}</p></article>
+	<div class="ig-botons">${n ? `<button type="button" class="prt-boto" data-compartir-post="${esc(p.id)}">Compartir la imatge</button>` : ''}<button type="button" class="s-boto" data-copiar-post="${esc(p.id)}" ${p.caption ? '' : 'disabled'}>Copiar el text</button></div>
+	<p class="act-peu">Copia el text, comparteix la imatge a Instagram i enganxa’l.${p.etiqueta_ia ? ' Recorda activar-hi l’etiqueta d’IA.' : ''} Reshi no publica res sol.</p>`;
+}
+async function compartirPost(p) {
+	const fitxers = p.imatges.map((src, i) => new File([deB64(src.split(',')[1])], `${p.id}${p.imatges.length > 1 ? `-${i + 1}` : ''}.jpg`, {type: 'image/jpeg'}));
+	if (navigator.canShare?.({files: fitxers})) return navigator.share({files: fitxers}).catch(() => {}); // si ho cancel·la, res
+	for (const f of fitxers) { // un navegador que no en sap: es baixen
+		const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(f), download: f.name});
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+	}
+}
+
 const DIBUIX_DE = {mercat: 'mercat', despeses: 'cartera', llista: 'llista', noticies: 'noticies', 'torn-nit': 'lluna'};
 const VISTA_DE = {mercat: 'mercat', despeses: 'despeses', llista: 'llista', noticies: 'noticies'};
 function vistaAvui() {
@@ -701,9 +693,7 @@ function vistaAvui() {
 	const [primer, ...altres] = importa();
 	const vaA = (x) => VISTA_DE[x?.va?.[1]];
 	const detall = (x) => (x.diners && estat.amagat ? 'Xifra amagada' : x.detall);
-	const a = dadesActivitat();
-	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
-	const perComprar = dadesCoses().coses.filter((c) => c.estat !== 'comprada');
+	const perComprar = dadesCoses().coses.filter((c) => c.estat !== 'comprada' && !potEsperar(c));
 	const majuscula = (t) => t[0].toUpperCase() + t.slice(1);
 	const jaSurt = primer?.id?.startsWith('cal-') ? primer.titol : '';
 	const repetit = properes.findIndex((e) => jaSurt.includes(e.text)); // el pla que ja surt a la foto no es repeteix a sota
@@ -719,13 +709,12 @@ function vistaAvui() {
 	})}
 	${estat.personal ? '' : formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners, el calendari i la llista. El mòbil el recordarà.`)}
 	${tambe.length ? `<ul class="tambe">${tambe.map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${instaAvui()}
 	${grafics.length ? `<div class="prt-costat ${grafics.length < 2 ? 'un' : ''}">${grafics.join('')}</div>` : ''}
+	${AMB_ACTIVITAT && estat.personal ? activitatAvui() : ''}
 	${properes.length ? seccio(meus ? 'El que ve' : 'Dates de les notícies', `<ol class="dates">${properes.slice(0, 3).map((e) => filaData(e.data, e.text, e.hora)).join('')}</ol>`) : ''}
 	${mes ? roda(estat.despeses?.meus?.[mes]?.categories, mes, estat.amagat, eur) : ''}
-	${!AMB_ACTIVITAT || !estat.personal ? '' : `<section class="activitat">${activitatGran(a)}${barresSetmana(a)}
-		${AMB_GIMNAS ? `<p class="act-peu"><b>${gimnasos} de ${a.objectius.gimnas}</b> dies de gimnàs aquesta setmana</p>` : ''}
-		<button type="button" class="act-mes-boto" data-vista="activitat">Tota l’activitat ${icona('endavant', 16)}</button>
-	</section>`}
+	${esperenAvui()}
 	${tocaAvui()}
 	${noticiesAvui()}
 	<div class="s-llista">
@@ -740,117 +729,29 @@ function vistaAvui() {
 	${votsPerPassar()}`;
 }
 
-// Activitat sencera: avui, el gimnàs i la ratxa, la setmana de passos i de pantalla, i el mes en quadrets
+// Activitat: els passos del mes com una ciutat, el camí des de Reus, quin dia camina més i el calendari
 function vistaActivitat() {
-	const dalt = `${cap({nom: `Activitat`, titol: `La teva setmana`, frase: `${AMB_GIMNAS || AMB_PANTALLA ? 'Els passos arriben sols cada nit, el gimnàs amb un toc i el temps de pantalla de les xarxes i els jocs.' : 'Els passos arriben sols cada nit des de l’iPhone.'}`})}`;
-	if (!estat.personal) return `${dalt}${formCodi('La teva activitat', 'Posa el codi per veure-la.')}`;
+	if (!estat.personal) return `${cap({nom: 'Activitat', titol: 'La teva activitat'})}${formCodi('La teva activitat', 'Posa el codi per veure-la.')}`;
 	const a = dadesActivitat();
-	const gimnasos = setmanaDe(new Date()).filter((d) => a.dies[d]?.gimnas).length;
-	const ratxa = ratxaGimnas(a.dies, a.objectius.gimnas);
-	const connectat = arribat(a.dies, 'passos');
-	return `${dalt}
-	${connectat ? '' : `<button type="button" class="ip-entrada" data-vista="iphone">${icona('mobil', 20)}<span><b>Connecta l’iPhone</b><small>Encara no ha arribat cap dia de passos. Aquí tens com fer-ho, pas a pas.</small></span>${icona('endavant', 16)}</button>`}
-	<section class="activitat">${activitatGran(a)}</section>
-	${AMB_GIMNAS ? `<div class="resum-fitxes xifres">
-		<div>${icona('pesa', 18)}<b>${gimnasos}/${a.objectius.gimnas}</b><small>Gimnàs aquesta setmana</small></div>
-		<div>${icona('espurna', 18)}<b>${ratxa}</b><small>${ratxa === 1 ? 'Setmana de ratxa' : 'Setmanes de ratxa'}</small></div>
-	</div>` : ''}
-	<section class="activitat"><h2 class="etiqueta">${icona('peus', 12)} Passos d’aquesta setmana</h2>${barresSetmana(a, true)}<p class="act-peu">La ratlla és l’objectiu (${mil(a.objectius.passos)}).${AMB_GIMNAS ? ' En daurat, els dies de gimnàs;' : ''} L’escut, els partits del Real Tiesada.</p></section>
-	${AMB_PANTALLA ? `<section class="activitat"><h2 class="etiqueta">${icona('mobil', 12)} Temps de pantalla</h2>${pantallaSetmana(a)}<p class="act-llegenda"><span><i class="xarxes"></i>Xarxes</span><span><i class="jocs"></i>Jocs</span></p></section>` : ''}
-	<section class="activitat"><h2 class="etiqueta">${icona('calendari', 12)} El mes</h2>${mesQuadrets(a)}</section>
-	${connectat ? `<button type="button" class="act-mes-boto" data-vista="iphone">${icona('mobil', 16)} Les dreceres de l’iPhone</button>` : ''}`;
-}
-
-// --- Connectar l'iPhone: la guia de les dreceres, per fer-la des del mateix mòbil. Cada pas diu si ja n'arriba res, i el
-// que s'ha d'escriure es copia amb un toc. Les dreceres no porten la data: la web hi posa la d'avui.
-const WEB = 'https://arnausentiscort.github.io/reshi-mobil/';
-// l'últim dia que ha arribat una cosa (passos, gimnàs o pantalla), o null
-const arribat = (dies, que) =>
-	Object.keys(dies)
-		.filter((d) => (que === 'passos' ? dies[d].passos != null : que === 'gimnas' ? dies[d].gimnas : dies[d].pantalla))
-		.sort()
-		.pop() ?? null;
-const copiar = (text) => `<button type="button" class="ip-copiar" data-copiar="${esc(text)}"><code>${esc(text.trim())}</code><span>${icona('copiar', 14)} Copiar</span></button>`;
-const accio = (nom, cerca) => `<b class="ip-accio">${esc(nom)}</b>${cerca ? ` <small class="ip-cerca">(busca «${esc(cerca)}»)</small>` : ''}`;
-function pasIphone(n, titol, quan, fet, cos) {
-	return `<details class="ip-pas ${fet ? 'fet' : ''}" ${fet ? '' : 'open'}>
-		<summary><span class="ip-num">${fet ? icona('fet', 14) : n}</span><span><b>${titol}</b><small>${fet === true ? 'Fet' : fet ? `Funciona: l’últim, ${dataCurta(fet).toLowerCase()}` : quan}</small></span></summary>
-		<div class="ip-cos">${cos}</div>
-	</details>`;
-}
-function vistaIphone() {
-	const dalt = `${cap({nom: `Activitat`, titol: `Connecta l’iPhone`, frase: `${AMB_GIMNAS || AMB_PANTALLA ? 'Tres dreceres i els passos, el gimnàs i el temps de pantalla arriben sols.' : 'Una drecera i els passos arriben sols cada nit.'} Es fan un sol cop, a l’app Dreceres, en aquest ordre. Cada pas es marca sol quan funciona.`})}`;
-	if (!estat.personal) return `${dalt}${formCodi('Connecta l’iPhone', 'Posa el codi per començar.')}`;
-	const {dies} = dadesActivitat();
-	const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-	return `${dalt}
-	${pasIphone(
-		0,
-		'El codi, també al Safari',
-		'Un minut',
-		!app,
-		app
-			? `<p>Les dreceres obren Reshi al <b>Safari</b>, i el Safari no veu el codi que has posat a la icona. Copia l’enllaç, obre’l al Safari, posa-hi el codi i ja el recordarà.</p>${copiar(WEB)}`
-			: `<p>Ja ets al Safari i amb el codi posat: aquest pas ja està.</p>`,
-	)}
-	${!AMB_GIMNAS ? '' : pasIphone(
-		1,
-		'Gimnàs, amb un toc',
-		'Dos minuts. Una drecera de dues accions.',
-		arribat(dies, 'gimnas'),
-		`<ol>
-			<li>Obre l’app <b>Dreceres</b> i toca el <b>+</b> de dalt a la dreta.</li>
-			<li>Afegeix l’acció ${accio('Text')} i enganxa-hi això:${copiar(`${WEB}#gimnas=1`)}</li>
-			<li>A sota, l’acció ${accio('Obrir URLs', 'obrir URL')}.</li>
-			<li>A dalt de tot, posa-li de nom <b>Gimnàs</b> i toca <b>Fet</b>.</li>
-		</ol>
-		<p class="ip-prova">${icona('fet', 14)} <b>Prova-la:</b> toca-la. S’obrirà Reshi i dirà «Desat: gimnàs fet». Si no hi has anat, el botó del gimnàs de l’activitat el treu.</p>
-		<p class="ip-extra">Per tenir-la a mà: <b>Configuració → Accessibilitat → Tocar → Tocar el darrere → Doble toc → Gimnàs</b>. Dos copets a l’esquena del mòbil i fet.</p>`,
-	)}
-	${pasIphone(
-		AMB_GIMNAS ? 2 : 1,
-		'Passos, cada nit sols',
-		'Cinc minuts. Una drecera i una automatització.',
-		arribat(dies, 'passos'),
-		`<p><b>La drecera.</b> A Dreceres, <b>+</b>, i posa-li de nom <b>Passos Reshi</b>. Les accions, en ordre:</p>
-		<ol>
-			<li>${accio('Buscar mostres de salut', 'salut')}: toca <i>Tipus</i> i tria <b>Passos</b>. La data ja diu «avui»: deixa-la.</li>
-			<li>${accio('Calcular estadístiques', 'estadístiques')}: on diu <i>Mitjana</i>, tria <b>Suma</b>.</li>
-			<li>${accio('Text')}: enganxa-hi això ${copiar(`${WEB}#passos=`)} i, just darrere, toca <b>Estadístiques</b> a la barra de sobre el teclat (és el número de passos).</li>
-			<li>${accio('Obrir URLs', 'obrir URL')}.</li>
-		</ol>
-		<p class="ip-prova">${icona('fet', 14)} <b>Prova-la</b> amb el ▶ de baix. El primer cop demana permís per llegir Salut: <b>Permetre</b>. Ha de dir «Desat: … passos», els d’avui.</p>
-		<p><b>Que vagi sola.</b> Pestanya <b>Automatització</b> → <b>+</b> → <b>Hora del dia</b>: <b>23:00</b>, <b>Cada dia</b> → <b>Executar immediatament</b> → tria <b>Passos Reshi</b>.</p>
-		<p class="ip-extra">Si alguna nit no arriba, és que el mòbil estava bloquejat (llavors l’iPhone no deixa llegir Salut). Canvia l’automatització a <b>Executar després de confirmar</b>: a les 23:00 et sortirà un avís i amb un toc s’envia.</p>`,
-	)}
-	${!AMB_PANTALLA ? '' : pasIphone(
-		AMB_GIMNAS ? 3 : 2,
-		'Temps de pantalla (xarxes i jocs)',
-		'Deu minuts. Quatre automatitzacions iguals i tres accions més a Passos Reshi.',
-		arribat(dies, 'pantalla'),
-		`<p>Apple no deixa llegir el Temps d’ús. Per això l’iPhone apuntarà ell mateix, en un fitxer, quan obres i tanques les apps que no aporten, i cada nit Passos Reshi l’envia amb els passos.</p>
-		<p><b>Les quatre automatitzacions.</b> Pestanya <b>Automatització</b> → <b>+</b> → <b>App</b>. Fes-ne una per fila:</p>
-		<table class="ip-taula"><thead><tr><th>Apps</th><th>Marca</th><th>El text</th></tr></thead><tbody>
-			<tr><td>Instagram, TikTok, YouTube</td><td><b>S’obre</b></td><td>${copiar('xarxes obre ')}</td></tr>
-			<tr><td>Instagram, TikTok, YouTube</td><td><b>Es tanca</b></td><td>${copiar('xarxes tanca ')}</td></tr>
-			<tr><td>Els teus jocs</td><td><b>S’obre</b></td><td>${copiar('jocs obre ')}</td></tr>
-			<tr><td>Els teus jocs</td><td><b>Es tanca</b></td><td>${copiar('jocs tanca ')}</td></tr>
-		</tbody></table>
-		<p>A cadascuna: <b>Executar immediatament</b> (i treu «Notificar») → <b>Nova drecera buida</b> → una sola acció, ${accio('Afegir al fitxer de text', 'afegir')}:</p>
-		<ol>
-			<li>On diu <i>Text</i>: enganxa el text de la fila i, darrere, la variable <b>Data actual</b>. Toca la variable → <i>Format de la data</i>: <b>ISO 8601</b>, i activa <b>Incloure l’hora</b>.</li>
-			<li>On diu <i>Fitxer</i>: ${copiar('reshi-pantalla.txt')} (a la carpeta Dreceres, la que surt). Que estigui activat <b>Fer una línia nova</b>.</li>
-		</ol>
-		<p><b>A la drecera Passos Reshi.</b> Dues accions a dalt de tot (afegeix-les i arrossega-les amunt):</p>
-		<ol>
-			<li>${accio('Obtenir fitxer', 'obtenir fitxer')}: carpeta <b>Dreceres</b>, camí ${copiar('reshi-pantalla.txt')} i treu <b>Error si no es troba</b>.</li>
-			<li>${accio('Codificar URL', 'codificar')}, del fitxer d’abans.</li>
-		</ol>
-		<p>Al <b>Text</b> de l’enllaç, al final de tot, enganxa ${copiar('&pantalla=')} i darrere la variable <b>Text codificat</b>.</p>
-		<p>I al final de la drecera, perquè l’endemà comenci net: ${accio('Text')} amb només un espai i ${accio('Desar fitxer', 'desar')} a la carpeta Dreceres, camí <code>reshi-pantalla.txt</code>, amb <b>Substituir</b> activat i <b>Preguntar on desar</b> apagat.</p>
-		<p class="ip-prova">${icona('fet', 14)} <b>Prova-ho:</b> obre Instagram un minut, tanca’l i toca el ▶ de Passos Reshi. Ha de dir «Desat: … passos i 1 min de pantalla».</p>`,
-	)}
-	<button type="button" class="act-mes-boto" data-vista="activitat">${icona('enrere', 16)} Tornar a l’activitat</button>`;
+	const {dies, objectius} = a;
+	const r = passosRecents(dies);
+	if (r.passos == null) return `${cap({nom: 'Activitat', titol: 'Encara no ha arribat cap pas', frase: 'Els envia sola l’app de l’iPhone, durant el dia.'})}`;
+	const m = mesPassos(dies);
+	const falta = objectius.passos - r.passos;
+	const mitja = mitjana(m.amb.map((d) => dies[d].passos));
+	const fets = m.amb.filter((d) => dies[d].passos >= objectius.passos).length;
+	const n = m.delMes.length;
+	return `${cap({
+		nom: 'Activitat',
+		titol: `${mil(r.passos)} passos ${r.quan}`,
+		frase: falta <= 0 ? 'Objectiu complert.' : `${r.d === avui() ? 'Te’n falten' : 'En van faltar'} ${mil(falta)} per a l’objectiu.`,
+		perfil: {tipus: 'barres', que: `Els passos de cada dia ${m.nom}`, max: Math.max(objectius.passos, ...m.amb.map((d) => dies[d].passos)), punts: m.delMes.map((d) => ({v: dies[d]?.passos ?? 0, valor: dies[d]?.passos != null ? mil(dies[d].passos) : 'Sense passos', nota: `${DIES[dia(d).getDay()]} ${dia(d).getDate()}`, triat: d === r.d})), eix: m.delMes.map((_, i) => ({x: (i + 0.5) / n, text: String(i + 1)})).filter((_, i) => i === 0 || (i + 1) % 10 === 0)},
+	})}
+	${m.amb.length ? camiHtml(m) : ''}
+	${perDiesHtml(dies)}
+	<section class="placa">${mesQuadrets(a)}
+		<ul class="parelles">${[['De mitjana, al dia', mitja != null ? mil(mitja) : '—'], [`Dies amb ${mil(objectius.passos)}`, `${fets} de ${m.amb.length}`]].map(([t, v]) => `<li><span>${t}</span><b>${v}</b></li>`).join('')}</ul></section>
+	${estat.fet ? `<p class="act-peu">Els envia sola l’app de l’iPhone a l’ordinador. Aquí hi ha el que hi havia ${quanEs(estat.fet).toLowerCase()} a les ${estat.fet.slice(11, 16)}.</p>` : ''}`;
 }
 
 // --- La llista de coses: el que ha de comprar, per mirar-ho (la mateixa que a Reshi). Es fa sola amb la llista de compra de
@@ -888,6 +789,8 @@ function filaCosa(c, ambProjecte) {
 		c.enllac && /^https:\/\//.test(c.enllac) ? `<a href="${esc(c.enllac)}" target="_blank" rel="noopener">${cos}${icona('fletxa', 14)}</a>` : `<div tabindex="0">${cos}</div>`
 	}</li>`;
 }
+// les que no toca comprar ara (el mateix que a l'ordinador, Llista.tsx)
+const potEsperar = (c) => /més endavant|no comprar|vigilar/i.test(c.grup ?? '') || /^\W*només si /i.test(c.nom);
 function vistaLlista() {
 	if (!estat.personal) return `${cap({nom: 'Llista', titol: 'Per comprar', frase: 'El que falta de cada projecte, els regals i el que és per a tu.'})}${formCodi('La teva llista', 'Posa el codi per veure-la.')}`;
 	const {coses, projectes} = dadesCoses();
@@ -906,25 +809,32 @@ function vistaLlista() {
 		...projectes.map((p) => [p.id, p.titol, coses.filter((c) => c.projecte === p.id && c.estat !== 'comprada').length]),
 	].filter(([id, , n]) => n || id === 'tot' || id === f);
 	// per botiga (què hi puc comprar ara que hi sóc) o per grups: a "Tot", per projecte; dins d'un projecte, les seccions de la seva llista
-	const grups = new Map();
-	for (const c of vull) {
-		const k = estat.perBotiga ? onEs(c).split(/[(,;]/)[0].trim().replace(/\.(es|com)$/, '') || 'Sense botiga' : f === 'tot' ? c.projecte_nom ?? (c.regal ? 'Regals' : 'Per a mi') : c.grup ?? '';
-		grups.set(k, [...(grups.get(k) ?? []), c]);
-	}
-	const ordenats = [...grups.entries()];
-	if (estat.perBotiga) ordenats.sort((a, b) => (a[0] === 'Sense botiga') - (b[0] === 'Sense botiga') || b[1].length - a[1].length);
-	const perPreu = vull.filter((c) => preuDe(c) > 0).sort((a, b) => preuDe(b) - preuDe(a));
+	const agrupar = (xs) => {
+		const grups = new Map();
+		for (const c of xs) {
+			const k = estat.perBotiga ? onEs(c).split(/[(,;]/)[0].trim().replace(/\.(es|com)$/, '') || 'Sense botiga' : f === 'tot' ? c.projecte_nom ?? (c.regal ? 'Regals' : 'Per a mi') : c.grup ?? '';
+			grups.set(k, [...(grups.get(k) ?? []), c]);
+		}
+		const ordenats = [...grups.entries()];
+		if (estat.perBotiga) ordenats.sort((a, b) => (a[0] === 'Sense botiga') - (b[0] === 'Sense botiga') || b[1].length - a[1].length);
+		return ordenats;
+	};
+	const ara = vull.filter((c) => !potEsperar(c));
+	const esperar = vull.filter(potEsperar);
+	const quantes = (l) => `${l.length === 1 ? '1 cosa' : `${l.length} coses`}${suma(l) ? `, ${rodo(suma(l))}` : ''}`;
+	const bloc = (titol, l) => (l.length ? `${esperar.length ? `<h2 class="ll-bloc">${titol} <small>${quantes(l)}</small></h2>` : ''}${agrupar(l).map(([nom, xs]) => `<section class="sc ll-grup">${nom ? `<h2>${esc(nom)}</h2>` : ''}<ul class="ll-llista">${xs.map((c) => filaCosa(c, estat.perBotiga)).join('')}</ul></section>`).join('')}` : '');
+	const perPreu = vull.filter((c) => preuDe(c) > 0).sort((a, b) => potEsperar(a) - potEsperar(b) || preuDe(b) - preuDe(a));
 	const nomCurt = (c) => c.nom.split(/[(,]/)[0].trim();
 	const senseP = vull.filter((c) => !preuDe(c)).length;
 	return `${cap({
 		nom: 'Llista',
-		titol: !vull.length ? 'No et falta res' : `${vull.length === 1 ? 'Una cosa' : `${vull.length} coses`}${suma(vull) ? `, ${rodo(suma(vull))}` : ''}`,
-		frase: [suma(comprades) ? `Ja n’hi has gastat ${rodo(suma(comprades))}` : '', senseP ? `${senseP === 1 ? 'una encara no té' : `${senseP} encara no tenen`} preu` : ''].filter(Boolean).join('. ').replace(/\. ./, (x) => x.toUpperCase()),
+		titol: !vull.length ? 'No et falta res' : !ara.length ? 'Res per comprar ara' : `${ara.length === 1 ? 'Una cosa' : `${ara.length} coses`} per comprar${suma(ara) ? `, ${rodo(suma(ara))}` : ''}`,
+		frase: [esperar.length ? `${esperar.length === 1 ? 'Una altra pot esperar' : `${esperar.length} més poden esperar`}${suma(esperar) ? `, per ${rodo(suma(esperar))}` : ''}` : '', suma(comprades) ? `Ja n’hi has gastat ${rodo(suma(comprades))}` : '', senseP ? `${senseP === 1 ? 'una encara no té' : `${senseP} encara no tenen`} preu` : ''].filter(Boolean).join('. ').replace(/\. ./g, (x) => x.toUpperCase()),
 		perfil: perPreu.length > 1 ? {tipus: 'barres', que: 'El preu de cada cosa, de més a menys', punts: perPreu.map((c, i) => ({v: preuDe(c), valor: preuEur(preuDe(c)), nota: nomCurt(c).length > 24 ? `${nomCurt(c).slice(0, 23).trim()}…` : nomCurt(c), triat: i === 0}))} : null,
 	})}
 	<div class="tria"><nav class="filtres" aria-label="Filtres de la llista">${filtres.map(([id, nom, n]) => `<button type="button" data-filtre-llista="${esc(id)}" aria-pressed="${f === id}">${esc(nom)} <small>${n}</small></button>`).join('')}</nav>
 	${vull.length ? `<div class="s-seg" role="group" aria-label="Com s’agrupa"><button type="button" data-per-botiga="0" class="${estat.perBotiga ? '' : 'triat'}" aria-pressed="${!estat.perBotiga}">${f === 'tot' ? 'Per projecte' : 'Per grups'}</button><button type="button" data-per-botiga="1" class="${estat.perBotiga ? 'triat' : ''}" aria-pressed="${estat.perBotiga}">Per botiga</button></div>` : ''}</div>
-	${vull.length ? ordenats.map(([nom, l]) => `<section class="sc ll-grup">${nom ? `<h2>${esc(nom)} <small>${l.length === 1 ? '1 cosa' : `${l.length} coses`}${suma(l) ? `, ${rodo(suma(l))}` : ''}</small></h2>` : ''}<ul class="ll-llista">${l.map((c) => filaCosa(c, estat.perBotiga)).join('')}</ul></section>`).join('') : '<p class="buit">Res per comprar aquí.</p>'}
+	${vull.length ? bloc('Ara', ara) + bloc('Pot esperar', esperar) : '<p class="buit">Res per comprar aquí.</p>'}
 	${regals.length ? `<button type="button" class="act-mes-boto" data-carta>${icona('regal', 16)} Carta de regals (${regals.length})</button>` : ''}
 	${comprades.length ? `<details class="ll-comprades"><summary>${icona('fet', 16)} ${comprades.length} ${comprades.length === 1 ? 'comprada' : 'comprades'}</summary><ul class="ll-llista">${comprades.map((c) => filaCosa(c, true)).join('')}</ul></details>` : ''}`;
 }
@@ -1729,6 +1639,7 @@ const textNota = (t) => {
 		.replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, nom, alias) =>
 			ids.has(nom.trim()) && estat.projectes?.[nom.trim()] ? `<button type="button" class="enllac" data-projecte="${nom.trim()}">${alias ?? nom}</button>` : `<em>${alias ?? nom}</em>`,
 		)
+		.replace(/~~(.+?)~~/g, '<s>$1</s>')
 		.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
 		.replace(/`([^`]+)`/g, '<code>$1</code>');
 };
@@ -1862,7 +1773,7 @@ function anar(vista, part) {
 
 function pintar() {
 	const app = document.getElementById('app');
-	if (!AMB_ACTIVITAT && (estat.vista === 'activitat' || estat.vista === 'iphone')) estat.vista = 'avui';
+	if (estat.vista === 'iphone' || (!AMB_ACTIVITAT && estat.vista === 'activitat')) estat.vista = 'avui';
 	if (!AMB_IDEES && estat.vista === 'idees') estat.vista = 'avui';
 	if (estat.error && !estat.dades) {
 		app.innerHTML = `<main class="pantalla"><p class="buit">${esc(estat.error)}</p></main>`;
@@ -1872,10 +1783,10 @@ function pintar() {
 		app.innerHTML = `<main class="pantalla"><p class="buit carregant">Carregant…</p></main>`;
 		return;
 	}
-	const TECLES = [['avui', 'casa', 'Avui'], ...(AMB_ACTIVITAT ? [['activitat', 'peus', 'Activitat']] : []), ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Inversions'], ['despeses', 'cartera', 'Despeses']];
+	const TECLES = [['avui', 'casa', 'Avui'], ['llista', 'llista', 'Llista'], ['noticies', 'noticies', 'Notícies'], ['mercat', 'mercat', 'Inversions'], ['despeses', 'cartera', 'Despeses']];
 	const n = noves();
 	app.innerHTML = `
-	<main class="pantalla v-${estat.vista}">${{avui: vistaAvui, activitat: vistaActivitat, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina, iphone: vistaIphone}[estat.vista]()}</main>
+	<main class="pantalla v-${estat.vista}">${{avui: vistaAvui, activitat: vistaActivitat, post: vistaPost, llista: vistaLlista, despeses: vistaDespeses, idees: vistaIdees, noticies: vistaNoticies, mercat: vistaMercat, vitrina: vistaVitrina}[estat.vista]()}</main>
 	${avisDesat()}
 	<nav class="pestanyes" aria-label="Seccions">${TECLES.map(([id, dibuix, nom]) => `<button type="button" data-vista="${id}" ${estat.vista === id ? 'aria-current="page"' : ''}>${estat.vista === id ? '<em class="pindola"></em>' : ''}${iconaPlena(dibuix, 23)}<span>${nom}</span>${id === 'noticies' && n ? `<i class="pastilla" aria-label="${n} per llegir">${n}</i>` : ''}</button>`).join('')}</nav>
 	${estat.lector !== null ? vistaLector() : ''}
@@ -2004,7 +1915,18 @@ document.addEventListener('click', (ev) => {
 		pintar();
 		return;
 	}
-	if (b.dataset.vista) {
+	const post = (id) => (estat.posts ?? []).find((p) => p.id === id);
+	if (b.dataset.compartirPost) return void compartirPost(post(b.dataset.compartirPost));
+	if (b.dataset.copiarPost) {
+		const diu = (t) => (b.textContent = t);
+		(navigator.clipboard?.writeText(post(b.dataset.copiarPost).caption) ?? Promise.reject()).then(() => diu('Copiat'), () => diu('No s’ha pogut copiar'));
+		return;
+	}
+	if (b.dataset.post) {
+		estat.post = b.dataset.post;
+		anar('post');
+	} else if (b.dataset.vista) {
+		if (b.dataset.vista === 'activitat') estat.mesAct = 0;
 		anar(b.dataset.vista, b.dataset.part);
 	} else if (b.dataset.copiar !== undefined) {
 		// el que s'ha d'escriure a les dreceres, al porta-retalls (i si no es pot, seleccionat per copiar-lo a mà)

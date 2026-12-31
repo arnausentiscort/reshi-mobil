@@ -365,3 +365,66 @@ p.act-peu, .sc > p, .m-peu { padding-inline: 6px; }
 .prt-foto-n { position: relative; display: grid; place-content: center; aspect-ratio: 16 / 10; overflow: hidden; color: var(--text-3); background: var(--tou); }
 .prt-foto-n img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .prt-noticia > span:last-child { margin: 10px 12px 12px; font-size: 14.5px; font-weight: 630; line-height: 1.28; letter-spacing: -0.012em; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* --- Activitat, Instagram i el que l'espera a ell (31/12/2026) --- */
+.placa { display: grid; gap: 14px; padding: 16px var(--dins); border-radius: var(--r-vidre); background: var(--vidre); box-shadow: var(--vidre-ombra); }
+.placa .act-peu { padding: 0; }
+.pantalla p.act-peu { font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.act-placa { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 20px; }
+.act-placa > span:first-child { display: grid; justify-items: start; text-align: left; }
+.act-placa small { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.act-mini { display: flex; align-items: flex-end; gap: 2px; height: 58px; }
+.act-mini i { flex: 1; border-radius: 2px; background: var(--ple); opacity: 0.5; }
+.act-mini .ara { opacity: 1; background: var(--ara); }
+.ac-arribat { margin: 0; }
+.ac-arribat b { display: block; font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; color: var(--fort); }
+.ac-arribat small { display: block; margin-top: 4px; font-size: 15px; color: var(--text-2); }
+.ac-cami { position: relative; height: 76px; margin: 8px calc(-1 * var(--dins)) 0; }
+.ac-cami > i { position: absolute; top: 9px; height: 4px; border-radius: 2px; background: var(--linia); }
+.ac-cami > .fet { background: var(--accent); }
+.ac-cami span { position: absolute; top: 4px; display: grid; justify-items: center; width: 20%; transform: translateX(-50%); text-align: center; }
+.ac-cami span i { width: 14px; height: 14px; border-radius: 50%; background: var(--fons); box-shadow: inset 0 0 0 3px var(--text-3); }
+.ac-cami .passada i { background: var(--accent); box-shadow: none; }
+.ac-cami b { margin-top: 10px; font-size: 12px; font-weight: 600; letter-spacing: -0.02em; color: var(--fort); }
+.ac-cami small { font-size: 12px; color: var(--text-2); }
+.ac-cami em { position: absolute; top: 0; width: 22px; height: 22px; border-radius: 50%; transform: translateX(-50%); background: var(--fort); box-shadow: 0 0 0 4px var(--fons); }
+.ac-per-dies { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ac-per-dies li { display: grid; grid-template-columns: 86px minmax(0, 1fr) 52px; align-items: center; gap: 10px; font-size: 15px; color: var(--text-2); }
+.ac-per-dies i { height: 12px; overflow: hidden; border-radius: 6px; background: var(--tou); }
+.ac-per-dies i b { display: block; height: 100%; border-radius: 6px; background: var(--ple); opacity: 0.5; }
+.ac-per-dies small { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.ac-per-dies .guanya { font-weight: 650; color: var(--fort); }
+.ac-per-dies .guanya i b { opacity: 1; background: var(--accent); }
+.placa .act-quadrets { gap: 6px; }
+.placa .act-quadrets > small { font-size: 12px; font-weight: 500; text-transform: none; color: var(--text-2); }
+.placa .act-quadrets .q { border-radius: 10px; font: 600 14px var(--lletra); color: var(--fort); background: var(--tou); }
+.placa .act-quadrets .q.n1 { background: rgba(var(--a), 0.18); }
+.placa .act-quadrets .q.n2 { background: rgba(var(--a), 0.34); }
+.placa .act-quadrets .q.n3 { background: rgba(var(--a), 0.52); }
+.placa .act-quadrets .q.n4 { color: #2a1f08; background: var(--ara); }
+[data-mode='clar'] .placa .act-quadrets .q.n4 { color: #fff; }
+.placa .act-quadrets .q.avui { outline: 0; box-shadow: inset 0 0 0 2px var(--fort); }
+.placa .rodo-petit { width: 44px; height: 44px; }
+.placa .parelles { padding: 0; background: none; box-shadow: none; }
+.ig-placa { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px; }
+.ig-placa img { width: 76px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }
+.ig-placa span { display: grid; gap: 2px; text-align: left; }
+.ig-placa small, .ig-placa em { font-size: 14px; font-style: normal; color: var(--text-2); }
+.ig-placa b { font-size: 18px; font-weight: 680; line-height: 1.2; letter-spacing: -0.02em; color: var(--fort); }
+.t-esperen .s-fila { opacity: 1; }
+.t-esperen .s-fila-text b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 15px; line-height: 1.3; }
+.t-esperen .s-fila-text small { white-space: normal; }
+.t-esperen > .s-fila + .s-fila::before { left: var(--dins); }
+.pantalla h2.ll-bloc { margin: 12px 0 -6px; padding: 0 6px; font-size: 24px; font-weight: 720; letter-spacing: -0.03em; color: var(--fort); }
+.ll-bloc small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+.ll-bloc ~ .ll-grup h2 { font-size: 16px; font-weight: 620; letter-spacing: -0.01em; color: var(--text-2); }
+.ig-mobil { overflow: hidden; border-radius: var(--r-vidre); color: #f5f5f5; background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); }
+.ig-mobil header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 15px; }
+.ig-mobil header i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #e5c07b; background: #1b1c20; }
+.ig-pistes { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #17181b; }
+.ig-pistes img { flex: none; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; scroll-snap-align: start; }
+.ig-mobil p { margin: 0; padding: 14px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.ig-botons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ig-botons button { width: 100%; height: 50px; padding: 0 10px; border-radius: 25px; font-size: 15px; font-weight: 650; justify-content: center; }
+.ig-botons .prt-boto { color: var(--sobre-accent); background: var(--accent); }
+.ig-botons button:only-child { grid-column: 1 / -1; }
