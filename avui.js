@@ -47,7 +47,7 @@ const aLes = (d) => (d.getHours() === 1 || d.getHours() === 13 ? (d.getHours() =
 // un esdeveniment de tot el dia s'acaba el dia abans de la seva "fi" (Google la posa un dia més tard)
 export const passat = (e, d = ara()) => (e.tot_el_dia ? diesEntre(e.fi, iso(d)) <= 0 : new Date(e.fi) < d);
 
-export const queImporta = ({calendari, despeses, carrecs, coses, edicio, mercat, nit, tinc = [], instagram, d = ara()}) => {
+export const queImporta = ({calendari, despeses, carrecs, coses, edicio, mercat, nit, tinc = [], instagram, falla = [], d = ara()}) => {
 	const avui = iso(d);
 	const fora = [];
 	const posa = (id, pes, titol, detall, va, mes = {}) => fora.push({id, pes, titol, detall, va, ...mes});
@@ -66,6 +66,8 @@ export const queImporta = ({calendari, despeses, carrecs, coses, edicio, mercat,
 		else if (f === 0) posa(`cal-${e.id}`, 98 - (q - d) / 36e5, `${e.titol} ${aLes(q)}`, falta(q, d) + lloc, null, {quan: q});
 		else if (f === 1) posa(`cal-${e.id}`, 66 - q.getHours() / 100, `${e.titol}, demà ${aLes(q)}`, lloc ? lloc.slice(2)[0].toUpperCase() + lloc.slice(3) : 'Demà', null, {quan: q});
 	}
+	// el que falla a Reshi (ho mira el servidor de casa, salut_reshi.py): una sola línia, i només si hi ha algun problema
+	if (falla.length) posa('falla', 64, falla[0].titol, falla.length > 1 ? `${falla[0].detall} I ${falla.length - 1 === 1 ? 'una cosa' : `${falla.length - 1} coses`} més.` : falla[0].detall, null);
 	// el torn de nit: dimarts, l'ordinador ha de quedar encès; i els informes nous
 	const estat = nit?.estat?.estat;
 	if (estat === 'treballant') posa('nit', 78, 'El torn de nit està treballant', nit.estat.feina_actual ?? 'No apaguis l’ordinador', ['app', 'torn-nit']);

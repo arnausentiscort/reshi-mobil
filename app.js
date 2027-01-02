@@ -643,9 +643,24 @@ function importa() {
 		coses: estat.cosesReshi,
 		edicio: {...estat.dades.edicio, targetes: meves().map((t) => ({...t, vista: estat.vistes.has(clau(t))}))},
 		mercat: estat.dades.mercat,
+		falla: r?.falla ?? [],
 		nit: r?.nit_pendents ? {pendents: Array(r.nit_pendents).fill(0)} : null,
 		tinc: [...(d?.inversions ?? []).map((i) => i.id), ...(d?.cripto ?? []).map(simbol)],
 	});
+}
+// la setmana en un minut (setmana.py): surt el diumenge a partir de les 17:00 i tot el dilluns. El que no se sap, no surt
+function setmanaAvui() {
+	const s = estat.resum?.setmana;
+	const d = A.ara();
+	if (!s || !(d.getDay() === 1 || (d.getDay() === 0 && d.getHours() >= 17)) || A.diesEntre(A.iso(d), s.al) > 1) return '';
+	const p = s.passos;
+	const dif = p?.abans ? Math.round(((p.mitjana - p.abans) / p.abans) * 100) : 0;
+	const files = [
+		p && ['passos', `${mil(p.mitjana)} passos al dia`, `${Math.abs(dif) < 5 ? '' : `Un ${Math.abs(dif)} % ${dif > 0 ? 'més' : 'menys'} que l’anterior. `}El millor dia, ${p.millor.dia}.`],
+		s.gastat != null && ['cartera', estat.amagat ? 'Gastat ••• €' : `${eur(s.gastat)} gastats`, 'Amb la teva meitat del compte compartit'],
+		s.avancat.length && ['projectes', `${s.avancat.length} ${s.avancat.length === 1 ? 'projecte ha avançat' : 'projectes han avançat'}`, s.avancat.slice(0, 3).join(', ') + (s.avancat.length > 3 ? ` i ${s.avancat.length - 3} més` : '')],
+	].filter(Boolean);
+	return files.length ? seccio('La teva setmana', `<ul class="tambe t-setmana">${files.map(([i, t, x]) => `<li><div>${iconaPlena(i)}<span><b>${esc(t)}</b><small>${esc(x)}</small></span></div></li>`).join('')}</ul>`) : '';
 }
 // el que l'espera a ell dels projectes: tres, de mena diferent (web_mobil.py)
 function esperenAvui() {
@@ -708,7 +723,8 @@ function vistaAvui() {
 		boto: vaA(primer) ? `<button type="button" class="prt-boto" data-vista="${vaA(primer)}">${vaA(primer) === 'noticies' ? 'Llegir' : 'Obrir'}</button>` : '',
 	})}
 	${estat.personal ? '' : formCodi('La teva part', `Posa el codi per veure ${AMB_ACTIVITAT ? 'els teus passos i ' : ''}els diners, el calendari i la llista. El mòbil el recordarà.`)}
-	${tambe.length ? `<ul class="tambe">${tambe.map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${tambe.length ? `<ul class="tambe">${tambe.map((x) => { const v = vaA(x); return `<li>${v ? `<button type="button" data-vista="${v}">` : '<div>'}${iconaPlena(x.id === 'falla' ? 'avis' : DIBUIX_DE[x.va?.[1]] ?? 'calendari')}<span><b>${esc(x.titol)}</b><small>${esc(detall(x))}</small></span>${v ? '</button>' : '</div>'}</li>`; }).join('')}</ul>` : ''}
+	${setmanaAvui()}
 	${instaAvui()}
 	${grafics.length ? `<div class="prt-costat ${grafics.length < 2 ? 'un' : ''}">${grafics.join('')}</div>` : ''}
 	${AMB_ACTIVITAT && estat.personal ? activitatAvui() : ''}

@@ -14,4 +14,4 @@ export function hhmm(d: Date): string;
 export function falta(quan: Date, d?: Date): string;
 export function passat(e: EsdevenimentCalendari, d?: Date): boolean;
 export function fraseTranquilla(d?: Date): string;
-export function queImporta(x: {calendari?: Calendari | null; despeses?: Pick<Despeses, 'falten' | 'mes_que_toca'> | null; carrecs?: Carrecs | null; coses?: Coses | null; edicio?: Edicio | null; mercat?: Mercat | null; nit?: TornNit | null; tinc?: string[]; instagram?: Instagram | null; d?: Date}): Cosa[];
+export function queImporta(x: {calendari?: Calendari | null; despeses?: Pick<Despeses, 'falten' | 'mes_que_toca'> | null; carrecs?: Carrecs | null; coses?: Coses | null; edicio?: Edicio | null; mercat?: Mercat | null; nit?: TornNit | null; tinc?: string[]; instagram?: Instagram | null; falla?: {titol: string; detall: string}[]; d?: Date}): Cosa[];
